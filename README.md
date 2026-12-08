@@ -9,7 +9,7 @@ Every month (and on demand), the *Publish maps* workflow builds:
 - one **region map** per entry of [`regions.json`](regions.json), with full detail (zoom 15);
 - one **names file** per region (`<id>.names`): its places, streets and house numbers, for the app's offline search ("marseille", "31 route de Peppange à Bettembourg"). Format: `docs/formats/names-file.md` in the OSTIE repository;
 - one **relief file** per region (`<id>.relief.pmtiles`): its elevation, about 25 m per pixel, for the hillshade, the altitude, the elevation profile and the line of sight. Format: `docs/formats/relief-file.md` in the OSTIE repository;
-- one **contours file** (`<id>.contours.pmtiles`) for each region that names its elevation source (see [Relief and contours](#relief-and-contours)): contour lines every 10 m as vector tiles. Format: `docs/formats/contours-file.md` in the OSTIE repository;
+- one **contours file** (`<id>.contours.pmtiles`) for each region that names its elevation source (see [Relief and contours](#relief-and-contours)): contour lines every 10 m (every 5 m in close view where the source allows it) as vector tiles. Format: `docs/formats/contours-file.md` in the OSTIE repository;
 - a **light world map** (zoom 5, about 15 MB);
 - **`catalogue.json`**, the list the app reads: name, file, download address, size, SHA-256 checksum, bounding box. Format: `docs/formats/map-catalogue.md` in the OSTIE repository.
 
@@ -48,7 +48,7 @@ With `"elevation": "<source>"` the region's elevation goes through one grid (`el
 
 Where `lidar-lu` or `rgealti` has no data (across the border), the grid keeps Copernicus. Copernicus follows the top of forests and buildings, not the ground: its contours show the edges of woods. `ELEVATION_SOURCE=/path/to/file.tif` makes `elevation.py` read a local copy of a source instead of its address.
 
-Contours: one layer `contours`, attributes `ele` (metres, multiples of 10) and `index` (true every 50 m), zooms 11 to 14, only the index lines below zoom 13.
+Contours: one layer `contours`, attributes `ele` (metres) and `index` (true every 50 m), zooms 11 to 14: only the index lines below zoom 13, a line every 10 m from there. With `lidar-lu` or `rgealti`, zoom 14 also has a line every 5 m (`index` false) and the file is version 2 with `interval` 5; otherwise it is version 1 with `interval` 10.
 
 Try it on a 10 km square, without touching `regions.json` (`fixtures-elevation.json` holds the test areas):
 
@@ -60,7 +60,7 @@ python3 elevation.py kneiff-copernicus out/kneiff.grid.tif
 python3 relief.py kneiff-copernicus out/kneiff.relief.pmtiles out/kneiff.grid.tif
 python3 contours.py kneiff-copernicus out/kneiff.grid.tif out/kneiff.contours.pmtiles
 python3 check.py relief out/kneiff.relief.pmtiles 6.03709 50.15773 560 10   # Kneiff, 560 m, within 10 m
-python3 check.py contours out/kneiff.contours.pmtiles 6.03709 50.15773 560  # rules of the format, and the line round the summit
+python3 check.py contours out/kneiff.contours.pmtiles 10 6.03709 50.15773 560  # rules of the format, and the line round the summit
 ```
 
 The *Elevation and contours* workflow does this on every pull request for one 10 km square per source (only the Copernicus one blocks: the other two read national servers). Its *luxembourg* job, on demand, builds the whole Luxembourg region from the LiDAR: about 6 minutes on a GitHub runner, 17 MB of contours and 14 MB of relief (08/12/2026). `luxembourg` is the first region with an `elevation` key.

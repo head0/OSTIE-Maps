@@ -6,9 +6,10 @@ Requires `pip install pmtiles pillow numpy mapbox-vector-tile` (which brings sha
 Usage:
   check.py relief FILE LON LAT METRES TOLERANCE
       the altitude read at a place, as the app reads it, is within TOLERANCE of METRES
-  check.py contours FILE [LON LAT METRES]
-      every tile decodes and every line follows the rules; with a place, the contour that
-      closes around it is the one a summit of METRES must have
+  check.py contours FILE INTERVAL [LON LAT METRES]
+      every tile decodes and every line follows the rules of a file whose finest lines are every
+      INTERVAL metres (10: version 1; 5: version 2, those lines at zoom 14 only); with a place,
+      the contour that closes around it is the one a summit of METRES must have
 """
 import gzip
 import io
@@ -22,7 +23,7 @@ from pmtiles.reader import MmapSource, Reader, all_tiles
 from shapely import clip_by_rect
 from shapely.geometry import LineString, shape
 
-INTERVAL = 10
+INTERVAL = 10  # every zoom from ALL_LINES_ZOOM; the finest zoom of a version 2 file adds lines every 5 m
 INDEX_EVERY = 50
 ALL_LINES_ZOOM = 13
 
@@ -103,39 +104,46 @@ def enclosing(tiles, lon, lat, zoom, reach_meters=1500):
     return max(around) if around else None
 
 
-def contours(path, place=None):
+def contours(path, interval, place=None):
     header, metadata, tiles = contour_tiles(path)
-    assert metadata.get("format") == "ostie-contours" and metadata.get("version") == "1", metadata
+    version = {10: "1", 5: "2"}[interval]
+    assert metadata.get("format") == "ostie-contours", metadata
+    assert (metadata.get("version"), metadata.get("interval")) == (version, interval), metadata
     assert metadata.get("attribution"), "no attribution"
     assert (header["min_zoom"], header["max_zoom"]) == (11, 14), header
     assert [layer["id"] for layer in metadata["vector_layers"]] == ["contours"], metadata["vector_layers"]
     count = 0
     elevations = set()
+    zooms_between = set()  # the zooms that hold a line between two multiples of INTERVAL
     for (z, x, y), tile in tiles.items():
         assert set(tile) <= {"contours"}, f"unexpected layers in {z}/{x}/{y}: {set(tile)}"
         for feature in tile.get("contours", {"features": []})["features"]:
             properties = feature["properties"]
             ele, index = properties["ele"], properties["index"]
             assert set(properties) == {"ele", "index"}, properties
-            assert isinstance(ele, int) and ele % INTERVAL == 0, f"ele {ele!r} in {z}/{x}/{y}"
+            assert isinstance(ele, int) and ele % interval == 0, f"ele {ele!r} in {z}/{x}/{y}"
+            if ele % INTERVAL:
+                zooms_between.add(z)
             assert index is (ele % INDEX_EVERY == 0), f"index {index!r} for ele {ele} in {z}/{x}/{y}"
             assert index or z >= ALL_LINES_ZOOM, f"a line that is not an index line at zoom {z}"
             assert feature["geometry"]["type"] in ("LineString", "MultiLineString"), feature["geometry"]["type"]
             count += 1
             elevations.add(ele)
     assert count > 0, "no contour at all"
+    expected = {header["max_zoom"]} if interval < INTERVAL else set()
+    assert zooms_between == expected, f"lines every {interval} m at zooms {sorted(zooms_between)}, not {sorted(expected)}"
     with open(path, "rb") as f:
         reader = Reader(MmapSource(f))
         largest = max(len(data) for _, data in all_tiles(reader.get_bytes))
     print(
         f"{path}: {len(tiles)} tiles, {count} lines in tiles, ele {min(elevations)} to {max(elevations)} m, "
-        f"all multiples of {INTERVAL}, index every {INDEX_EVERY}; largest tile {largest / 1000:.0f} kB"
+        f"all multiples of {interval}, version {version}, index every {INDEX_EVERY}; largest tile {largest / 1000:.0f} kB"
     )
     if place:
         lon, lat, summit = place
         found = enclosing(tiles, lon, lat, header["max_zoom"])
         # A summit of 560 m is inside the 550 m line, and inside the 560 m line too if it is just over.
-        allowed = {math.floor(summit / INTERVAL) * INTERVAL, math.ceil(summit / INTERVAL) * INTERVAL - INTERVAL}
+        allowed = {math.floor(summit / interval) * interval, math.ceil(summit / interval) * interval - interval}
         print(f"highest contour round {lat}, {lon}: {found} m; a summit of {summit:g} m allows {sorted(allowed)}")
         if found not in allowed:
             raise SystemExit("FAILED: the highest closed contour is not the right one")
@@ -147,4 +155,4 @@ if __name__ == "__main__":
     if kind == "relief":
         relief(path, *numbers)
     else:
-        contours(path, numbers or None)
+        contours(path, int(numbers[0]), numbers[1:] or None)
