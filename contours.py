@@ -100,7 +100,9 @@ def build(region, grid, out):
         plan = [("index", MIN_ZOOM, ALL_LINES_ZOOM - 1, INDEX_EVERY), ("all", ALL_LINES_ZOOM, MAX_ZOOM, INTERVAL)]
         if region["elevation"] in FINE_SOURCES:
             interval = FINE_INTERVAL
-            plan[1:] = [("tens", ALL_LINES_ZOOM, MAX_ZOOM - 1, INTERVAL), ("all", MAX_ZOOM, MAX_ZOOM, FINE_INTERVAL)]
+            # Its tiles replace those of the pass above at MAX_ZOOM. That pass still goes to MAX_ZOOM:
+            # tippecanoe rounds lines according to its last zoom, and zoom 13 must not move (D-49).
+            plan.append(("fine", MAX_ZOOM, MAX_ZOOM, FINE_INTERVAL))
         # Nothing is dropped to fit a size limit: a missing contour is a wrong map.
         passes = []
         for name, low, high, step in plan:
@@ -121,7 +123,7 @@ def build(region, grid, out):
                     process.stdin.write(feature)
             between = between or ele % INTERVAL != 0
             count += 1
-        found = []
+        found = {}  # one file per tile; a later pass replaces an earlier one
         for tiles, process, _ in passes:
             process.stdin.close()
             if process.wait() != 0:
@@ -131,13 +133,13 @@ def build(region, grid, out):
                     for x in os.listdir(os.path.join(tiles, z)):
                         for name in os.listdir(os.path.join(tiles, z, x)):
                             y = int(name.split(".")[0])
-                            found.append((zxy_to_tileid(int(z), int(x), y), os.path.join(tiles, z, x, name)))
+                            found[zxy_to_tileid(int(z), int(x), y)] = os.path.join(tiles, z, x, name)
         with open(os.path.join(tiles, "metadata.json"), encoding="utf-8") as f:
             layers = json.loads(json.load(f)["json"])["vector_layers"]
         layers[0]["minzoom"] = MIN_ZOOM
         with open(out, "wb") as f:
             writer = Writer(f)
-            for tile_id, path in sorted(found):
+            for tile_id, path in sorted(found.items()):
                 with open(path, "rb") as tile:
                     # mtime 0: the same lines give the same bytes on another day.
                     writer.write_tile(tile_id, gzip.compress(tile.read(), 9, mtime=0))
