@@ -22,6 +22,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: The release cleanup keeps the two most recently published releases
+        run: |
+          # createdAt is the date of the commit, so here the two orders differ: only "a" is to delete.
+          old=$(jq -r -f old_releases.jq <<'EOF'
+          [{"tagName": "a", "createdAt": "2026-03-01T00:00:00Z", "publishedAt": "2026-04-01T00:00:00Z"},
+           {"tagName": "b", "createdAt": "2026-01-01T00:00:00Z", "publishedAt": "2026-05-01T00:00:00Z"},
+           {"tagName": "c", "createdAt": "2026-02-01T00:00:00Z", "publishedAt": "2026-06-01T00:00:00Z"}]
+          EOF
+          )
+          echo "To delete: $old"
+          test "$old" = a
+
       - name: Install pmtiles, GDAL and tippecanoe
         run: |
           sudo ./install_pmtiles.sh
