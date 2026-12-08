@@ -5,6 +5,8 @@ name: Elevation and contours
 # the altitude read at the summit, the rules of the contours file, both valid PMTiles.
 on:
   pull_request:
+  push:
+    branches-ignore: [main] # a branch is checked before its pull request exists
   workflow_dispatch:
 
 permissions:
