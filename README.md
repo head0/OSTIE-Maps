@@ -54,7 +54,7 @@ Try it on a 10 km square, without touching `regions.json` (`fixtures-elevation.j
 
 ```bash
 sudo apt-get install gdal-bin tippecanoe
-pip install pmtiles pillow numpy mapbox-vector-tile
+pip install -r requirements.txt
 export REGIONS=fixtures-elevation.json
 python3 elevation.py kneiff-copernicus out/kneiff.grid.tif
 python3 relief.py kneiff-copernicus out/kneiff.relief.pmtiles out/kneiff.grid.tif
@@ -67,7 +67,7 @@ The *Elevation and contours* workflow does this on every pull request for one 10
 
 ## Build locally
 
-Requires [`pmtiles`](https://github.com/protomaps/go-pmtiles/releases), `jq`, `curl`, and Python 3 with `pip install osmium pmtiles pillow numpy`; for a region with an `elevation` key also GDAL and tippecanoe (`apt-get install gdal-bin tippecanoe`):
+Requires [`pmtiles`](https://github.com/protomaps/go-pmtiles/releases) (`./install_pmtiles.sh` installs the version the builds use), `jq`, `curl`, and Python 3 with `pip install -r requirements.txt`; for a region with an `elevation` key also GDAL and tippecanoe (`apt-get install gdal-bin tippecanoe`):
 
 ```bash
 ./build.sh out https://example.org/maps        # latest Protomaps build
@@ -75,6 +75,41 @@ Requires [`pmtiles`](https://github.com/protomaps/go-pmtiles/releases), `jq`, `c
 ```
 
 A region built from BD TOPO also needs `7z`, Java 25 or later and, for the download, about 3 GB of free disk per département; see [`sources/bdtopo.sh`](sources/bdtopo.sh).
+
+## Reproducing a build
+
+The same inputs and the same tools give the same files, byte for byte: every map, names, relief and contours file, and `catalogue.json` (built with the same download address).
+
+```bash
+./check_reproducible.sh out            # builds the regions of fixtures.json twice and compares the checksums
+```
+
+The *Check the pipeline* workflow runs it on every pull request: the second build is made later, in another folder, from another working directory and in another time zone, and the job fails if one byte differs.
+
+To build a published release again, give `build.sh` the inputs of that release:
+
+```bash
+GEOFABRIK_DATE=261207 BDTOPO_EDITION=2026-09-15 \
+  ./build.sh out https://github.com/head0/ostie-maps/releases/download/TAG 20261207
+sha256sum out/luxembourg.pmtiles       # the "sha256" of the region in the release's catalogue.json
+```
+
+| Input | Where a build records it | How to ask for the same again |
+| --- | --- | --- |
+| Protomaps daily build | `build` in `catalogue.json` (and the tile metadata of each map: Protomaps version, date of the OpenStreetMap data) | third argument of `build.sh` |
+| Geofabrik extracts (names) | `build` in the `meta` table of the names file: the date the extract states for its data | `GEOFABRIK_DATE=YYMMDD`, the date in Geofabrik's file name (an extract usually holds the data of the evening before) |
+| BD TOPO edition | `attribution` of the region in `catalogue.json` | `BDTOPO_EDITION=YYYY-MM-DD` |
+| Elevation source | `attribution` in the metadata of the relief and contours files | the region's `elevation` key; these sources carry no date (see below) |
+| Tools | the list `build.sh` prints first and writes to `out/TOOLS`; the release notes carry it, with the commit of this repository | `install_pmtiles.sh`, `requirements.txt`, the Planetiler version in `sources/bdtopo.sh` |
+
+What is checked: two builds on the same machine (4 processors or 1, today or under another date, any folder) give the same SHA-256 for each of the six products; Planetiler gives the same file with 2 or 4 threads on a whole département.
+
+What is not guaranteed:
+
+- **Other tool versions.** The tiles are compressed by the tools (Pillow for relief, Python's zlib for contours, Java's for BD TOPO maps), SQLite lays out the names file, GDAL and tippecanoe compute the grid and the lines: another version of any of them can give other bytes for the same map. `pmtiles`, Planetiler (checked against a checksum) and the Python packages are pinned; GDAL, tippecanoe, `jq`, Python, SQLite and Java come from the runner (`ubuntu-24.04`, Java 25) and are only written in `TOOLS`.
+- **Inputs that are gone.** Protomaps keeps a daily build for about a week (on 08/12/2026 the oldest was 02/12): after that, a map cut from it cannot be built again, only checked against the checksum in its catalogue. Geofabrik keeps its dated extracts for a limited time too. IGN keeps the past editions of BD TOPO (back to 2021).
+- **Elevation sources without a date.** The Terrain Tiles, Copernicus GLO-30 and the Luxembourg LiDAR of 2024 are finished datasets read at a fixed address, but nothing in a file says which state of them it was made from; the RGE ALTI image service always answers with IGN's current data, so a region built from `rgealti` can change when IGN updates an area.
+- **A build without its dates** takes the latest Protomaps build, extracts and BD TOPO edition: it is the same as another one only if nothing was published in between.
 
 ## One schema for every source
 
@@ -99,7 +134,7 @@ python3 check_schema.py out/luxembourg.pmtiles      # what each layer of the sty
 python3 check_schema.py --check-schema schema.json  # schema.json still matches the style
 ```
 
-`check_schema.py` decodes every tile and applies the style's own filters; it fails if a layer of the style finds nothing. The *Check the pipeline* workflow runs it on every pull request, on the small area of `fixtures.json` (Schengen) built from each source, and attaches pictures of both maps.
+`check_schema.py` decodes every tile and applies the style's own filters; it fails if a layer of the style finds nothing. The *Check the pipeline* workflow runs it on every pull request, on the small area of `fixtures.json` (Schengen) built from each source (twice: see [Reproducing a build](#reproducing-a-build)), and attaches pictures of both maps.
 
 ## See a map (viewer)
 

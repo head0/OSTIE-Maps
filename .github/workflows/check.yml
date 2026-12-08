@@ -1,8 +1,9 @@
 name: Check the pipeline
 
 # On every pull request: builds one small fixed area (Schengen, where Luxembourg, France and
-# Germany meet) from each map source, checks each file holds what the app's style draws, and
-# attaches pictures of both in the viewer. Publishes nothing.
+# Germany meet) from each map source, twice, and checks that both builds give the same files byte
+# for byte, that each map holds what the app's style draws, and attaches pictures of both in the
+# viewer. Publishes nothing.
 on:
   pull_request:
   workflow_dispatch:
@@ -12,7 +13,7 @@ permissions:
 
 jobs:
   fixture:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
       run:
@@ -21,10 +22,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install pmtiles
+      - name: Install pmtiles, GDAL and tippecanoe
         run: |
-          curl -sSfL https://github.com/protomaps/go-pmtiles/releases/download/v1.31.0/go-pmtiles_1.31.0_Linux_x86_64.tar.gz \
-            | tar xz -C /usr/local/bin pmtiles
+          sudo ./install_pmtiles.sh
+          sudo apt-get update
+          sudo apt-get install -y gdal-bin tippecanoe
 
       - name: Install Java (Planetiler, for the BD TOPO source)
         uses: actions/setup-java@v4
@@ -33,16 +35,16 @@ jobs:
           java-version: "25"
 
       - name: Install the Python tools
-        run: pip install osmium pmtiles pillow numpy mapbox-vector-tile
+        run: pip install -r requirements.txt
 
       - name: The schema file matches the style
         run: python3 check_schema.py --check-schema schema.json
 
-      - name: Build the fixture area from each source
+      - name: Build the fixture area from each source, twice, and compare the two builds
         run: |
-          # relief.py and names.py look a region up in regions.json: the fixtures take its place here.
-          cp fixtures.json regions.json
-          ./build.sh out https://example.org/fixture
+          # The first build stays in out/ for the steps below. The build logs go to the step's log,
+          # the table of checksums to the summary.
+          ./check_reproducible.sh out | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: The files are valid PMTiles
         run: for f in out/*.pmtiles; do pmtiles verify "$f"; done
@@ -90,3 +92,4 @@ jobs:
             screenshots/
             check-*.txt
             out/catalogue.json
+            out/TOOLS
