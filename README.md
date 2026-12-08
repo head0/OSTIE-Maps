@@ -19,7 +19,7 @@ They are attached to a GitHub release. The latest catalogue is always at:
 https://github.com/head0/ostie-maps/releases/latest/download/catalogue.json
 ```
 
-Only the two most recent releases are kept.
+Only the two most recently published releases are kept.
 
 ## Regions
 

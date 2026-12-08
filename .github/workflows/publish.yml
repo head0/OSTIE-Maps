@@ -54,7 +54,7 @@ jobs:
 
           Built from commit ${GITHUB_SHA} with:
           $(cat out/TOOLS)"
-          # Keep the two most recent map releases: older files are not needed and weigh gigabytes.
-          gh release list --limit 100 --json tagName,createdAt \
-            --jq 'sort_by(.createdAt) | reverse | .[2:] | .[].tagName' \
+          # Keep the two most recently published map releases: older files are not needed and weigh gigabytes.
+          gh release list --limit 100 --json tagName,publishedAt \
+            | jq -r -f old_releases.jq \
             | xargs -r -n1 gh release delete --yes --cleanup-tag
