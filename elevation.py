@@ -37,7 +37,7 @@ COPERNICUS = {
 SOURCES = {
     "copernicus": COPERNICUS,
     "lidar-lu": {
-        "attribution": "LiDAR 2024 terrain model, Administration du cadastre et de la topographie, Luxembourg (CC0)",
+        "attribution": "LiDAR terrain model, Administration du cadastre et de la topographie, Luxembourg (CC0)",
         "grid_meters": 5,
         "resampling": "average",
         # One cloud-optimised GeoTIFF of the whole country, 50 cm, EPSG:2169: GDAL reads the part and

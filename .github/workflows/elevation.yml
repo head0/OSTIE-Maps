@@ -18,6 +18,7 @@ permissions:
 
 jobs:
   fixture:
+    name: ${{ matrix.id }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     continue-on-error: ${{ matrix.optional }}
