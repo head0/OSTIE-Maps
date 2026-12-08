@@ -12,15 +12,13 @@ permissions:
 
 jobs:
   publish:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
       - name: Install pmtiles
-        run: |
-          curl -sSfL https://github.com/protomaps/go-pmtiles/releases/download/v1.31.0/go-pmtiles_1.31.0_Linux_x86_64.tar.gz \
-            | tar xz -C /usr/local/bin pmtiles
+        run: sudo ./install_pmtiles.sh
 
       - name: Install GDAL and tippecanoe (only when a region names its elevation source)
         run: |
@@ -30,7 +28,7 @@ jobs:
           fi
 
       - name: Install the Python tools (names and relief)
-        run: pip install osmium pmtiles pillow numpy
+        run: pip install -r requirements.txt
 
       - name: Build the maps
         run: |
@@ -44,6 +42,7 @@ jobs:
           echo "| Map | Size (MB) |" >> "$GITHUB_STEP_SUMMARY"
           echo "| --- | --- |" >> "$GITHUB_STEP_SUMMARY"
           jq -r '(.regions + [.world])[] | "| \(.name) | \(.bytes / 1000000 | floor) |"' out/catalogue.json >> "$GITHUB_STEP_SUMMARY"
+          { echo; echo "Built with:"; echo '```'; cat out/TOOLS; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish
         env:
@@ -51,7 +50,10 @@ jobs:
         run: |
           gh release create "$TAG" out/*.pmtiles out/*.names out/catalogue.json --latest \
             --title "Maps $(cat out/BUILD)" \
-            --notes "OpenStreetMap data, Protomaps build $(cat out/BUILD). © OpenStreetMap contributors, ODbL."
+            --notes "OpenStreetMap data, Protomaps build $(cat out/BUILD). © OpenStreetMap contributors, ODbL.
+
+          Built from commit ${GITHUB_SHA} with:
+          $(cat out/TOOLS)"
           # Keep the two most recent map releases: older files are not needed and weigh gigabytes.
           gh release list --limit 100 --json tagName,createdAt \
             --jq 'sort_by(.createdAt) | reverse | .[2:] | .[].tagName' \
