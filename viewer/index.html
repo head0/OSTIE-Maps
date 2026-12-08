@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>OSTIE map viewer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="node_modules/maplibre-gl/dist/maplibre-gl.css">
+  <style>
+    html, body, #map { margin: 0; height: 100%; }
+    body { font: 13px sans-serif; }
+    #panel { position: absolute; top: 8px; left: 8px; z-index: 1; background: #fff; padding: 8px;
+             border: 1px solid #999; border-radius: 4px; max-width: 300px; }
+    #panel label { display: block; margin-bottom: 4px; }
+    #panel select, #panel input[type=text] { width: 100%; box-sizing: border-box; }
+    #message { color: #b00020; white-space: pre-wrap; }
+    #position { color: #555; }
+  </style>
+</head>
+<body>
+  <form id="panel">
+    <label>Map <select name="map"></select></label>
+    <label>World map under it <select name="world"></select></label>
+    <label>Relief (hillshade) <select name="relief"></select></label>
+    <label>Contours <select name="contours"></select></label>
+    <button>Show</button>
+    <div id="position"></div>
+    <div id="message"></div>
+  </form>
+  <div id="map"></div>
+  <script src="node_modules/pmtiles/dist/pmtiles.js"></script>
+  <script type="module" src="viewer.js"></script>
+</body>
+</html>

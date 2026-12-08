@@ -1,0 +1,10 @@
+{
+  "name": "ostie-maps-viewer",
+  "private": true,
+  "description": "Libraries of the map viewer page, served from node_modules so the page works offline",
+  "license": "GPL-3.0-only",
+  "dependencies": {
+    "maplibre-gl": "6.21.0",
+    "pmtiles": "4.5.0"
+  }
+}
