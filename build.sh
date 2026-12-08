@@ -5,19 +5,27 @@
 # and its relief file (elevation) for the hillshade and the terrain tools.
 #
 # Requires `pmtiles` (https://github.com/protomaps/go-pmtiles/releases), `jq`, `curl`,
-# and `python3` with `pip install osmium pmtiles pillow numpy`.
+# and `python3` with `pip install -r requirements.txt`.
 # A region whose "base" is "bdtopo" (IGN BD TOPO, France) also needs what sources/bdtopo.sh lists.
 # Data: OpenStreetMap via the Protomaps daily build and the Geofabrik extracts,
 # © OpenStreetMap contributors, ODbL; elevation from Terrain Tiles on AWS Open Data.
 #
 # Usage: build.sh OUTPUT_DIR BASE_URL [YYYYMMDD]
 #   BASE_URL = where the files will be downloadable, e.g. https://github.com/OWNER/REPO/releases/download/TAG
+#   YYYYMMDD = the Protomaps daily build to cut the maps from (the latest one without it)
+#   REGIONS=fixtures.json      builds the regions of another file than regions.json
+#   GEOFABRIK_DATE=YYMMDD      reads the OpenStreetMap extracts of that day instead of the latest ones
+#   BDTOPO_EDITION=YYYY-MM-DD  reads that edition of BD TOPO instead of the latest one
+#   KEEP_INPUTS=1              leaves the downloaded extracts and BD TOPO files in OUTPUT_DIR
+# The same inputs and the same tools give the same files, byte for byte: see "Reproducing a build" in the README.
 set -euo pipefail
 
 OUT="$1"
 BASE_URL="$2"
 BUILD="${3:-}"
 WORLD_MAXZOOM=5
+# The regions to build: regions.json beside this script, or the file named by REGIONS (the fixtures).
+export REGIONS="${REGIONS:-$(dirname "$0")/regions.json}"
 mkdir -p "$OUT"
 
 # Without a date, take the most recent daily build: today's may not be published yet.
@@ -34,6 +42,23 @@ fi
 SOURCE="https://build.protomaps.com/${BUILD}.pmtiles"
 echo "Protomaps build: $BUILD"
 
+# The tools of this build, for the log and the release notes: another version of one of them
+# (a compression library is enough) can give other bytes from the same inputs.
+{
+  pmtiles version | head -1
+  jq --version
+  python3 - << 'PYTHON'
+import importlib.metadata, platform, sqlite3, zlib
+print(f"python {platform.python_version()}, sqlite {sqlite3.sqlite_version}, zlib {zlib.ZLIB_RUNTIME_VERSION}")
+for package in ("osmium", "pmtiles", "pillow", "numpy"):
+    print(package, importlib.metadata.version(package))
+PYTHON
+  if command -v gdalinfo > /dev/null; then gdalinfo --version; fi
+  if command -v tippecanoe > /dev/null; then tippecanoe --version 2>&1; fi
+  if command -v "${JAVA:-java}" > /dev/null; then "${JAVA:-java}" -version 2>&1 | grep -i 'runtime environment' || true; fi
+} > "$OUT/TOOLS"
+cat "$OUT/TOOLS"
+
 # One catalogue entry for a built file: id, name, file, size, checksum, bounding box, max zoom.
 # A map that is not made from OpenStreetMap also carries its own credit line ("attribution").
 entry() {
@@ -46,9 +71,9 @@ entry() {
 }
 
 : > "$OUT/regions.jsonl"
-count=$(jq '.regions | length' regions.json)
+count=$(jq '.regions | length' "$REGIONS")
 for i in $(seq 0 $((count - 1))); do
-  region=$(jq ".regions[$i]" regions.json)
+  region=$(jq ".regions[$i]" "$REGIONS")
   id=$(jq -r .id <<< "$region")
   name=$(jq -r .name <<< "$region")
   maxzoom=$(jq -r .maxzoom <<< "$region")
@@ -78,10 +103,10 @@ for i in $(seq 0 $((count - 1))); do
     pbf=()
     for extract in $(jq -r '.osm[]' <<< "$region"); do
       file="$OUT/pbf/$(basename "$extract").osm.pbf"
-      [ -f "$file" ] || curl -sSfL -o "$file" "https://download.geofabrik.de/${extract}-latest.osm.pbf"
+      [ -f "$file" ] || curl -sSfL -o "$file" "https://download.geofabrik.de/${extract}-${GEOFABRIK_DATE:-latest}.osm.pbf"
       pbf+=("$file")
     done
-    python3 "$(dirname "$0")/names.py" "$id" "$OUT/$id.names" "$(date -u +%Y%m%d)" "${pbf[@]}"
+    python3 "$(dirname "$0")/names.py" "$id" "$OUT/$id.names" "${pbf[@]}"
     names=$(jq -n --arg file "$id.names" --arg url "$BASE_URL/$id.names" \
       --argjson bytes "$(stat -c %s "$OUT/$id.names")" --arg sha256 "$(sha256sum "$OUT/$id.names" | cut -d' ' -f1)" \
       '{file: $file, url: $url, bytes: $bytes, sha256: $sha256}')
@@ -113,7 +138,7 @@ for i in $(seq 0 $((count - 1))); do
       '(if $names then . + {names: $names} else . end) + {relief: $relief}
         + (if $contours then {contours: $contours} else {} end)' >> "$OUT/regions.jsonl"
 done
-rm -rf "$OUT/pbf"
+[ -n "${KEEP_INPUTS:-}" ] || rm -rf "$OUT/pbf"
 
 CREDIT=""
 pmtiles extract "$SOURCE" "$OUT/world.pmtiles" --bbox=-180,-85,180,85 --maxzoom="$WORLD_MAXZOOM"
