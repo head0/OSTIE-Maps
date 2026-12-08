@@ -1,0 +1,50 @@
+{
+  "layers": [
+    {
+      "id": "contours",
+      "type": "line",
+      "source": "contours",
+      "source-layer": "contours",
+      "minzoom": 13,
+      "filter": ["!", ["get", "index"]],
+      "paint": {
+        "line-color": "#B07A45",
+        "line-opacity": 0.75,
+        "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.6, 16, 1]
+      }
+    },
+    {
+      "id": "contours-index",
+      "type": "line",
+      "source": "contours",
+      "source-layer": "contours",
+      "filter": ["get", "index"],
+      "paint": {
+        "line-color": "#B07A45",
+        "line-opacity": 0.8,
+        "line-width": ["interpolate", ["linear"], ["zoom"], 11, 0.6, 13, 1.1, 16, 1.6]
+      }
+    },
+    {
+      "id": "contours-labels",
+      "type": "symbol",
+      "source": "contours",
+      "source-layer": "contours",
+      "minzoom": 13,
+      "filter": ["get", "index"],
+      "layout": {
+        "text-field": ["to-string", ["get", "ele"]],
+        "text-font": ["NotoSans-Regular"],
+        "text-size": 10,
+        "symbol-placement": "line",
+        "symbol-spacing": 400,
+        "text-max-angle": 25
+      },
+      "paint": {
+        "text-color": "#8A5A2B",
+        "text-halo-color": "#F2EFE9",
+        "text-halo-width": 1.5
+      }
+    }
+  ]
+}

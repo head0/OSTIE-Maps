@@ -5,6 +5,7 @@
       "name": "Luxembourg",
       "maxzoom": 15,
       "osm": ["europe/luxembourg"],
+      "elevation": "lidar-lu",
       "polygon": [[5.60, 49.38], [6.60, 49.38], [6.60, 50.25], [5.60, 50.25], [5.60, 49.38]]
     },
     {

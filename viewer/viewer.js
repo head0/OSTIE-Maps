@@ -22,11 +22,11 @@ const pmtilesAddress = (name) => 'pmtiles://' + fileAddress(name);
 // copy of its layers, region on top; the hillshade goes under the region's water.
 //
 // Contours: the file becomes the source `contours` (vector tiles, one layer `contours` with
-// `ele` and `index`). The viewer does not style it: template layers whose source is `contours`
-// are kept as they are when a contours file is given, and dropped otherwise. So once style.json
-// has contour layers, they show here with no change to this page.
+// `ele` and `index`). Its layers are the app's `contours-layers.json`, kept beside style.json
+// because the app copies every layer of style.json onto each map file. They go just above the
+// hillshade, under the region's water, roads and names (docs/formats/contours-file.md in OSTIE).
 const SHADE_BELOW = 'water';
-function compose(template, { world, map, relief, contours }) {
+function compose(template, contourLayers, { world, map, relief, contours }) {
   const style = structuredClone(template);
   const sources = {};
   const layers = template.layers.filter((layer) => !layer.source);
@@ -46,12 +46,12 @@ function compose(template, { world, map, relief, contours }) {
           },
         });
       }
+      if (contours && name === 'region' && layer.id === SHADE_BELOW) {
+        sources.contours = { type: 'vector', url: pmtilesAddress(contours) };
+        layers.push(...contourLayers);
+      }
       layers.push({ ...layer, id: `${name}-${layer.id}`, source: name });
     }
-  }
-  if (contours) {
-    sources.contours = { type: 'vector', url: pmtilesAddress(contours) };
-    layers.push(...template.layers.filter((layer) => layer.source === 'contours'));
   }
   // The app reads the fonts from its assets; here they are the copy in viewer/style/fonts.
   style.glyphs = new URL('style/fonts/', location.href).href + '{fontstack}/{range}.pbf';
@@ -80,9 +80,10 @@ async function show() {
   if (header.tileType !== 1) { fail(`${chosen.map} does not hold vector tiles: this page cannot show it.`); return; }
 
   const template = await fetch('style/style.json').then((r) => r.json());
+  const contourLayers = (await fetch('style/contours-layers.json').then((r) => r.json())).layers;
   const map = new maplibregl.Map({
     container: 'map',
-    style: compose(template, chosen),
+    style: compose(template, contourLayers, chosen),
     bounds: [header.minLon, header.minLat, header.maxLon, header.maxLat],
     hash: true,
     // Read by the screenshot script.

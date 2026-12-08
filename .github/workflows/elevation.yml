@@ -1,0 +1,112 @@
+name: Elevation and contours
+
+# Builds three small fixed areas (10 km squares of fixtures-elevation.json), one per elevation source, and
+# checks the files they give: the altitude read at a summit against its published value, the rules
+# of the contours file, both valid PMTiles.
+#   Kneiff, 560 m, highest point of Luxembourg: from Copernicus (within 10 m) and from the LiDAR (2 m)
+#   Hohneck, 1363 m, Vosges: from RGE ALTI (2 m)
+# Copernicus needs no key and no big download: it is the one that must pass. The other two read
+# national servers that can be down, so their failure is shown but does not block a pull request.
+on:
+  pull_request:
+  push:
+    branches-ignore: [main] # a branch is checked before its pull request exists
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fixture:
+    name: ${{ matrix.id }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: ${{ matrix.optional }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: kneiff-copernicus, lon: 6.03709, lat: 50.15773, metres: 560, tolerance: 10, optional: false }
+          - { id: kneiff-lidar, lon: 6.03709, lat: 50.15773, metres: 560, tolerance: 2, optional: true }
+          - { id: hohneck-rgealti, lon: 7.01629, lat: 48.03761, metres: 1363, tolerance: 2, optional: true }
+    env:
+      REGIONS: fixtures-elevation.json
+      ID: ${{ matrix.id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install GDAL, tippecanoe and pmtiles
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gdal-bin tippecanoe
+          curl -sSfL https://github.com/protomaps/go-pmtiles/releases/download/v1.31.0/go-pmtiles_1.31.0_Linux_x86_64.tar.gz \
+            | sudo tar xz -C /usr/local/bin pmtiles
+
+      - name: Install the Python tools
+        run: pip install pmtiles pillow numpy mapbox-vector-tile
+
+      - name: Build the fixture
+        run: |
+          mkdir out
+          time python3 elevation.py "$ID" out/grid.tif
+          time python3 relief.py "$ID" "out/$ID.relief.pmtiles" out/grid.tif
+          time python3 contours.py "$ID" out/grid.tif "out/$ID.contours.pmtiles"
+
+      - name: Check the relief file
+        run: |
+          pmtiles verify "out/$ID.relief.pmtiles"
+          python3 check.py relief "out/$ID.relief.pmtiles" ${{ matrix.lon }} ${{ matrix.lat }} ${{ matrix.metres }} ${{ matrix.tolerance }} \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Check the contours file
+        run: |
+          pmtiles verify "out/$ID.contours.pmtiles"
+          python3 check.py contours "out/$ID.contours.pmtiles" ${{ matrix.lon }} ${{ matrix.lat }} ${{ matrix.metres }} \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.id }}
+          path: out/*.pmtiles
+
+  # The whole Luxembourg region from the LiDAR, to measure time and sizes before the region opts in.
+  # Heavy: only on demand (Run workflow), or for a commit whose message holds [full-luxembourg].
+  luxembourg:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[full-luxembourg]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      REGIONS: luxembourg-lidar.json
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install GDAL, tippecanoe and pmtiles
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gdal-bin tippecanoe
+          curl -sSfL https://github.com/protomaps/go-pmtiles/releases/download/v1.31.0/go-pmtiles_1.31.0_Linux_x86_64.tar.gz \
+            | sudo tar xz -C /usr/local/bin pmtiles
+
+      - name: Install the Python tools
+        run: pip install pmtiles pillow numpy mapbox-vector-tile
+
+      - name: Build
+        run: |
+          jq '{regions: [.regions[] | select(.id == "luxembourg") | . + {elevation: "lidar-lu"}]}' regions.json > "$REGIONS"
+          mkdir out
+          time python3 elevation.py luxembourg out/grid.tif
+          time python3 contours.py luxembourg out/grid.tif out/luxembourg.contours.pmtiles
+          time python3 relief.py luxembourg out/luxembourg.relief.pmtiles out/grid.tif
+          ls -l out | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Check
+        run: |
+          pmtiles verify out/luxembourg.relief.pmtiles
+          pmtiles verify out/luxembourg.contours.pmtiles
+          python3 check.py relief out/luxembourg.relief.pmtiles 6.03709 50.15773 560 5 | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 check.py contours out/luxembourg.contours.pmtiles 6.03709 50.15773 560 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: luxembourg-lidar
+          path: out/*.pmtiles

@@ -3,9 +3,10 @@
 
 The app draws the hillshade from it and reads altitudes in it (elevation profile, line of sight).
 Format: docs/formats/relief-file.md in the OSTIE repository. Requires `pip install pmtiles pillow numpy`.
-Data: Terrain Tiles on AWS Open Data (terrarium PNG), see ATTRIBUTION below.
+Data: Terrain Tiles on AWS Open Data (terrarium PNG), see ATTRIBUTION below; or, for a region with
+an `elevation` key, the grid `elevation.py` made from that source (needs GDAL's command-line tools).
 
-Usage: relief.py REGION_ID OUT.pmtiles
+Usage: relief.py REGION_ID OUT.pmtiles [GRID.tif]
 """
 import io
 import json
@@ -34,7 +35,11 @@ SEA_LEVEL = 32768 << 8  # 0 m in terrarium units
 
 def rounded(png):
     rgb = numpy.array(Image.open(io.BytesIO(png)).convert("RGB")).astype(numpy.uint32)
-    units = (rgb[..., 0] << 16) | (rgb[..., 1] << 8) | rgb[..., 2]
+    return encoded((rgb[..., 0] << 16) | (rgb[..., 1] << 8) | rgb[..., 2])
+
+
+def encoded(units):
+    """One tile as PNG, from its altitudes in terrarium units."""
     units = ((units + (1 << (ROUND_BITS - 1))) >> ROUND_BITS) << ROUND_BITS
     # The source also has the sea bed: flattened, or the sea would be shaded like hills.
     # shortcut: land below sea level (polders) becomes 0 m too; keep it if a region needs it.
@@ -63,7 +68,7 @@ def fetch(zxy):
     raise SystemExit(f"Could not download {url}")
 
 
-def build(region, out):
+def build(region, out, grid=None):
     lons = [p[0] for p in region["polygon"]]
     lats = [p[1] for p in region["polygon"]]
     west, south, east, north = min(lons), min(lats), max(lons), max(lats)
@@ -75,8 +80,18 @@ def build(region, out):
         x0, y0 = tile_of(west, north, z)
         x1, y1 = tile_of(east, south, z)
         wanted += [(z, x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]
-    with ThreadPoolExecutor(16) as pool:
-        tiles = dict(pool.map(fetch, wanted))
+    attribution = ATTRIBUTION
+    if grid:
+        import elevation
+
+        attribution = elevation.attribution_of(region)
+        tiles = {
+            zxy: encoded(numpy.rint((meters.astype(numpy.float64) + 32768) * 256).astype(numpy.uint32))
+            for zxy, meters in elevation.relief_tiles(grid, wanted)
+        }
+    else:
+        with ThreadPoolExecutor(16) as pool:
+            tiles = dict(pool.map(fetch, wanted))
 
     with open(out, "wb") as f:
         writer = Writer(f)
@@ -94,12 +109,13 @@ def build(region, out):
                 "center_lon_e7": int((west + east) / 2 * 1e7),
                 "center_lat_e7": int((south + north) / 2 * 1e7),
             },
-            {"name": region["name"], "format": "png", "encoding": "terrarium", "attribution": ATTRIBUTION},
+            {"name": region["name"], "format": "png", "encoding": "terrarium", "attribution": attribution},
         )
     print(f"{region['id']}: {len(tiles)} relief tiles, zoom {MIN_ZOOM} to {max_zoom}, {os.path.getsize(out) / 1e6:.1f} MB")
 
 
 if __name__ == "__main__":
     region_id, out = sys.argv[1:3]
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "regions.json"), encoding="utf-8") as f:
-        build(next(r for r in json.load(f)["regions"] if r["id"] == region_id), out)
+    default = os.path.join(os.path.dirname(os.path.abspath(__file__)), "regions.json")
+    with open(os.environ.get("REGIONS", default), encoding="utf-8") as f:
+        build(next(r for r in json.load(f)["regions"] if r["id"] == region_id), out, *sys.argv[3:4])
