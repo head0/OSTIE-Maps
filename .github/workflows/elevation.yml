@@ -2,7 +2,7 @@ name: Elevation and contours
 
 # Builds three small fixed areas (10 km squares of fixtures-elevation.json), one per elevation source, and
 # checks the files they give: the altitude read at a summit against its published value, the rules
-# of the contours file, both valid PMTiles.
+# of the contours file (with lines every 5 m at zoom 14 only, except from Copernicus), both valid PMTiles.
 #   Kneiff, 560 m, highest point of Luxembourg: from Copernicus (within 10 m) and from the LiDAR (2 m)
 #   Hohneck, 1363 m, Vosges: from RGE ALTI (2 m)
 # Copernicus needs no key and no big download: it is the one that must pass. The other two read
@@ -26,9 +26,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { id: kneiff-copernicus, lon: 6.03709, lat: 50.15773, metres: 560, tolerance: 10, optional: false }
-          - { id: kneiff-lidar, lon: 6.03709, lat: 50.15773, metres: 560, tolerance: 2, optional: true }
-          - { id: hohneck-rgealti, lon: 7.01629, lat: 48.03761, metres: 1363, tolerance: 2, optional: true }
+          - { id: kneiff-copernicus, lon: 6.03709, lat: 50.15773, metres: 560, tolerance: 10, interval: 10, optional: false }
+          - { id: kneiff-lidar, lon: 6.03709, lat: 50.15773, metres: 560, tolerance: 2, interval: 5, optional: true }
+          - { id: hohneck-rgealti, lon: 7.01629, lat: 48.03761, metres: 1363, tolerance: 2, interval: 5, optional: true }
     env:
       REGIONS: fixtures-elevation.json
       ID: ${{ matrix.id }}
@@ -62,7 +62,7 @@ jobs:
       - name: Check the contours file
         run: |
           pmtiles verify "out/$ID.contours.pmtiles"
-          python3 check.py contours "out/$ID.contours.pmtiles" ${{ matrix.lon }} ${{ matrix.lat }} ${{ matrix.metres }} \
+          python3 check.py contours "out/$ID.contours.pmtiles" ${{ matrix.interval }} ${{ matrix.lon }} ${{ matrix.lat }} ${{ matrix.metres }} \
             | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
@@ -104,7 +104,7 @@ jobs:
           pmtiles verify out/luxembourg.relief.pmtiles
           pmtiles verify out/luxembourg.contours.pmtiles
           python3 check.py relief out/luxembourg.relief.pmtiles 6.03709 50.15773 560 5 | tee -a "$GITHUB_STEP_SUMMARY"
-          python3 check.py contours out/luxembourg.contours.pmtiles 6.03709 50.15773 560 | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 check.py contours out/luxembourg.contours.pmtiles 5 6.03709 50.15773 560 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
