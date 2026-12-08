@@ -1,8 +1,12 @@
 name: Elevation and contours
 
-# Builds a small fixed area (10 km around Kneiff, the highest point of Luxembourg) from Copernicus,
-# the elevation source that needs no key and no big download, and checks the files it gives:
-# the altitude read at the summit, the rules of the contours file, both valid PMTiles.
+# Builds three small fixed areas (10 km squares of fixtures.json), one per elevation source, and
+# checks the files they give: the altitude read at a summit against its published value, the rules
+# of the contours file, both valid PMTiles.
+#   Kneiff, 560 m, highest point of Luxembourg: from Copernicus (within 10 m) and from the LiDAR (2 m)
+#   Hohneck, 1363 m, Vosges: from RGE ALTI (2 m)
+# Copernicus needs no key and no big download: it is the one that must pass. The other two read
+# national servers that can be down, so their failure is shown but does not block a pull request.
 on:
   pull_request:
   push:
@@ -15,9 +19,18 @@ permissions:
 jobs:
   fixture:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
+    continue-on-error: ${{ matrix.optional }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: kneiff-copernicus, lon: 6.03709, lat: 50.15773, metres: 560, tolerance: 10, optional: false }
+          - { id: kneiff-lidar, lon: 6.03709, lat: 50.15773, metres: 560, tolerance: 2, optional: true }
+          - { id: hohneck-rgealti, lon: 7.01629, lat: 48.03761, metres: 1363, tolerance: 2, optional: true }
     env:
       REGIONS: fixtures.json
+      ID: ${{ matrix.id }}
     steps:
       - uses: actions/checkout@v4
 
@@ -34,27 +47,23 @@ jobs:
       - name: Build the fixture
         run: |
           mkdir out
-          python3 elevation.py kneiff-copernicus out/kneiff.grid.tif
-          python3 relief.py kneiff-copernicus out/kneiff.relief.pmtiles out/kneiff.grid.tif
-          python3 contours.py kneiff-copernicus out/kneiff.grid.tif out/kneiff.contours.pmtiles
+          time python3 elevation.py "$ID" out/grid.tif
+          time python3 relief.py "$ID" "out/$ID.relief.pmtiles" out/grid.tif
+          time python3 contours.py "$ID" out/grid.tif "out/$ID.contours.pmtiles"
 
-      - name: Check the relief file (Kneiff, 560 m, within 10 m from Copernicus)
+      - name: Check the relief file
         run: |
-          pmtiles verify out/kneiff.relief.pmtiles
-          python3 check.py relief out/kneiff.relief.pmtiles 6.03709 50.15773 560 10
+          pmtiles verify "out/$ID.relief.pmtiles"
+          python3 check.py relief "out/$ID.relief.pmtiles" ${{ matrix.lon }} ${{ matrix.lat }} ${{ matrix.metres }} ${{ matrix.tolerance }} \
+            | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Check the contours file
         run: |
-          pmtiles verify out/kneiff.contours.pmtiles
-          python3 check.py contours out/kneiff.contours.pmtiles 6.03709 50.15773 560
-
-      - name: Sizes
-        run: |
-          echo "| File | Size (kB) |" >> "$GITHUB_STEP_SUMMARY"
-          echo "| --- | --- |" >> "$GITHUB_STEP_SUMMARY"
-          for f in out/*.pmtiles; do echo "| $(basename "$f") | $(( $(stat -c %s "$f") / 1000 )) |" >> "$GITHUB_STEP_SUMMARY"; done
+          pmtiles verify "out/$ID.contours.pmtiles"
+          python3 check.py contours "out/$ID.contours.pmtiles" ${{ matrix.lon }} ${{ matrix.lat }} ${{ matrix.metres }} \
+            | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: kneiff-fixture
+          name: ${{ matrix.id }}
           path: out/*.pmtiles
