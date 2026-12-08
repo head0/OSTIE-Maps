@@ -70,15 +70,31 @@ for i in $(seq 0 $((count - 1))); do
       '{file: $file, url: $url, bytes: $bytes, sha256: $sha256}')
   fi
 
+  # A region with an "elevation" key gets its relief from that source, and contour lines with it:
+  # both are made from one grid (needs GDAL and tippecanoe). Without the key, nothing changes.
+  contours='null'
+  grid=()
+  if [ "$(jq 'has("elevation")' <<< "$region")" = true ]; then
+    grid=("$OUT/$id.grid.tif")
+    python3 "$(dirname "$0")/elevation.py" "$id" "${grid[0]}"
+    python3 "$(dirname "$0")/contours.py" "$id" "${grid[0]}" "$OUT/$id.contours.pmtiles"
+    contours=$(jq -n --arg file "$id.contours.pmtiles" --arg url "$BASE_URL/$id.contours.pmtiles" \
+      --argjson bytes "$(stat -c %s "$OUT/$id.contours.pmtiles")" \
+      --arg sha256 "$(sha256sum "$OUT/$id.contours.pmtiles" | cut -d' ' -f1)" \
+      '{file: $file, url: $url, bytes: $bytes, sha256: $sha256}')
+  fi
+
   # Relief of the region: elevation tiles, about 25 m per pixel.
-  python3 "$(dirname "$0")/relief.py" "$id" "$OUT/$id.relief.pmtiles"
+  python3 "$(dirname "$0")/relief.py" "$id" "$OUT/$id.relief.pmtiles" "${grid[@]}"
+  rm -f "${grid[@]}"
   relief=$(jq -n --arg file "$id.relief.pmtiles" --arg url "$BASE_URL/$id.relief.pmtiles" \
     --argjson bytes "$(stat -c %s "$OUT/$id.relief.pmtiles")" \
     --arg sha256 "$(sha256sum "$OUT/$id.relief.pmtiles" | cut -d' ' -f1)" \
     '{file: $file, url: $url, bytes: $bytes, sha256: $sha256}')
   entry "$id" "$name" "$id.pmtiles" "$maxzoom" "$bbox" \
-    | jq --argjson names "$names" --argjson relief "$relief" \
-      '(if $names then . + {names: $names} else . end) + {relief: $relief}' >> "$OUT/regions.jsonl"
+    | jq --argjson names "$names" --argjson relief "$relief" --argjson contours "$contours" \
+      '(if $names then . + {names: $names} else . end) + {relief: $relief}
+        + (if $contours then {contours: $contours} else {} end)' >> "$OUT/regions.jsonl"
 done
 rm -rf "$OUT/pbf"
 

@@ -1,0 +1,58 @@
+name: Elevation and contours
+
+# Builds a small fixed area (10 km around Kneiff, the highest point of Luxembourg) from Copernicus,
+# the elevation source that needs no key and no big download, and checks the files it gives:
+# the altitude read at the summit, the rules of the contours file, both valid PMTiles.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      REGIONS: fixtures.json
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install GDAL, tippecanoe and pmtiles
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gdal-bin tippecanoe
+          curl -sSfL https://github.com/protomaps/go-pmtiles/releases/download/v1.31.0/go-pmtiles_1.31.0_Linux_x86_64.tar.gz \
+            | sudo tar xz -C /usr/local/bin pmtiles
+
+      - name: Install the Python tools
+        run: pip install pmtiles pillow numpy mapbox-vector-tile
+
+      - name: Build the fixture
+        run: |
+          mkdir out
+          python3 elevation.py kneiff-copernicus out/kneiff.grid.tif
+          python3 relief.py kneiff-copernicus out/kneiff.relief.pmtiles out/kneiff.grid.tif
+          python3 contours.py kneiff-copernicus out/kneiff.grid.tif out/kneiff.contours.pmtiles
+
+      - name: Check the relief file (Kneiff, 560 m, within 10 m from Copernicus)
+        run: |
+          pmtiles verify out/kneiff.relief.pmtiles
+          python3 check.py relief out/kneiff.relief.pmtiles 6.03709 50.15773 560 10
+
+      - name: Check the contours file
+        run: |
+          pmtiles verify out/kneiff.contours.pmtiles
+          python3 check.py contours out/kneiff.contours.pmtiles 6.03709 50.15773 560
+
+      - name: Sizes
+        run: |
+          echo "| File | Size (kB) |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| --- | --- |" >> "$GITHUB_STEP_SUMMARY"
+          for f in out/*.pmtiles; do echo "| $(basename "$f") | $(( $(stat -c %s "$f") / 1000 )) |" >> "$GITHUB_STEP_SUMMARY"; done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kneiff-fixture
+          path: out/*.pmtiles

@@ -1,0 +1,24 @@
+{
+  "regions": [
+    {
+      "id": "kneiff-copernicus",
+      "name": "Kneiff (fixture, Copernicus)",
+      "elevation": "copernicus",
+      "polygon": [[5.967, 50.113], [6.107, 50.113], [6.107, 50.203], [5.967, 50.203], [5.967, 50.113]]
+    },
+    {
+      "id": "kneiff-lidar",
+      "name": "Kneiff (fixture, Luxembourg LiDAR)",
+      "elevation": "lidar-lu",
+      "relief_maxzoom": 15,
+      "polygon": [[5.967, 50.113], [6.107, 50.113], [6.107, 50.203], [5.967, 50.203], [5.967, 50.113]]
+    },
+    {
+      "id": "hohneck-rgealti",
+      "name": "Hohneck (fixture, RGE ALTI)",
+      "elevation": "rgealti",
+      "relief_maxzoom": 15,
+      "polygon": [[6.949, 47.993], [7.083, 47.993], [7.083, 48.083], [6.949, 48.083], [6.949, 47.993]]
+    }
+  ]
+}
