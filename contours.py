@@ -2,7 +2,8 @@
 """Builds the contours file of one region from its elevation grid: vector tiles in one PMTiles file.
 
 Format: docs/formats/contours-file.md in the OSTIE repository. One layer, `contours`; each line has
-`ele` (metres) and `index` (true every fifth line). Zooms 11 to 14; below zoom 13 only the index lines.
+`ele` (metres) and `index` (true every 50 m). Zooms 11 to 14; below zoom 13 only the index lines.
+From the sources of FINE_SOURCES, zoom 14 also has a line every 5 m (version 2 of the format).
 
 Requires GDAL's command-line tools and tippecanoe (`apt-get install gdal-bin tippecanoe`),
 and `pip install pmtiles`.
@@ -23,10 +24,12 @@ from pmtiles.writer import Writer
 import elevation
 
 FORMAT = "ostie-contours"
-VERSION = "1"
 LAYER = "contours"
 INTERVAL = 10
 INDEX_EVERY = 50
+# Sources fine enough for a line every FINE_INTERVAL metres, drawn at the finest zoom only (D-49).
+FINE_SOURCES = ("lidar-lu", "rgealti")
+FINE_INTERVAL = 5
 MIN_ZOOM = 11
 MAX_ZOOM = 14
 # From this zoom every line is drawn; below, only the index lines (the others would touch).
@@ -63,12 +66,12 @@ def blurred(grid, folder, pixel_meters):
     return vrt
 
 
-def lines(grid, folder, stretch):
+def lines(grid, folder, stretch, interval):
     """Contour lines as GeoJSON features, one by one, with the attributes of the format."""
     info = json.loads(elevation.run("gdalinfo", "-json", grid))
     pixel_meters = info["geoTransform"][1] / stretch
     raw = os.path.join(folder, "contours.fgb")
-    elevation.run("gdal_contour", "-q", "-i", INTERVAL, "-a", "ele", "-f", "FlatGeobuf",
+    elevation.run("gdal_contour", "-q", "-i", interval, "-a", "ele", "-f", "FlatGeobuf",
                   blurred(grid, folder, pixel_meters), raw)  # fmt: skip
     # The grid is in Mercator metres, `stretch` times longer than metres on the ground.
     ogr = subprocess.Popen(
@@ -81,9 +84,8 @@ def lines(grid, folder, stretch):
     for line in ogr.stdout:
         feature = json.loads(line.lstrip("\x1e"))
         ele = round(feature["properties"]["ele"])
-        index = ele % INDEX_EVERY == 0
-        feature["properties"] = {"ele": ele, "index": index}
-        yield index, json.dumps(feature, separators=(",", ":")) + "\n"
+        feature["properties"] = {"ele": ele, "index": ele % INDEX_EVERY == 0}
+        yield ele, json.dumps(feature, separators=(",", ":")) + "\n"
     if ogr.wait() != 0:
         raise SystemExit("ogr2ogr failed")
 
@@ -92,11 +94,16 @@ def build(region, grid, out):
     west, south, east, north = elevation.bbox_of(region)
     stretch = 1 / math.cos(math.radians((south + north) / 2))
     with tempfile.TemporaryDirectory(dir=os.path.dirname(os.path.abspath(out))) as folder:
-        # Two passes, because tippecanoe cannot keep a line out of the low zooms by its attributes:
-        # the index lines alone below ALL_LINES_ZOOM, every line from there on.
+        # One pass per set of lines, because tippecanoe cannot keep a line out of the low zooms by its
+        # attributes. Each pass: its zooms, and the step its lines are multiples of.
+        interval = INTERVAL
+        plan = [("index", MIN_ZOOM, ALL_LINES_ZOOM - 1, INDEX_EVERY), ("all", ALL_LINES_ZOOM, MAX_ZOOM, INTERVAL)]
+        if region["elevation"] in FINE_SOURCES:
+            interval = FINE_INTERVAL
+            plan[1:] = [("tens", ALL_LINES_ZOOM, MAX_ZOOM - 1, INTERVAL), ("all", MAX_ZOOM, MAX_ZOOM, FINE_INTERVAL)]
         # Nothing is dropped to fit a size limit: a missing contour is a wrong map.
         passes = []
-        for name, low, high in (("index", MIN_ZOOM, ALL_LINES_ZOOM - 1), ("all", ALL_LINES_ZOOM, MAX_ZOOM)):
+        for name, low, high, step in plan:
             tiles = os.path.join(folder, name)
             process = subprocess.Popen(
                 ["tippecanoe", "--quiet", "--output-to-directory", tiles, "--layer", LAYER,
@@ -105,15 +112,17 @@ def build(region, grid, out):
                  "--clip-bounding-box", f"{west},{south},{east},{north}"],
                 stdin=subprocess.PIPE, text=True,
             )  # fmt: skip
-            passes.append((tiles, process))
+            passes.append((tiles, process, step))
         count = 0
-        for index, feature in lines(grid, folder, stretch):
-            if index:
-                passes[0][1].stdin.write(feature)
-            passes[1][1].stdin.write(feature)
+        between = False  # a line that is not a multiple of INTERVAL: what makes a file version 2
+        for ele, feature in lines(grid, folder, stretch, interval):
+            for _, process, step in passes:
+                if ele % step == 0:
+                    process.stdin.write(feature)
+            between = between or ele % INTERVAL != 0
             count += 1
         found = []
-        for tiles, process in passes:
+        for tiles, process, _ in passes:
             process.stdin.close()
             if process.wait() != 0:
                 raise SystemExit("tippecanoe failed")
@@ -149,8 +158,8 @@ def build(region, grid, out):
                 {
                     "name": region["name"],
                     "format": FORMAT,
-                    "version": VERSION,
-                    "interval": INTERVAL,
+                    "version": "2" if between else "1",
+                    "interval": FINE_INTERVAL if between else INTERVAL,
                     "attribution": elevation.attribution_of(region),
                     "vector_layers": layers,
                 },
