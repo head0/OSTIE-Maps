@@ -29,7 +29,7 @@ mkdir -p "$WORK"
 {
   # The editions of the département, named ..._<ZONE>_<YYYY-MM-DD>: the last one is the latest.
   edition=$(curl -sSf "$FEED?zone=$ZONE&format=GPKG&pageSize=50" \
-    | grep -o "BDTOPO_[0-9-]*_TOUSTHEMES_GPKG_LAMB93_${ZONE}_${BDTOPO_EDITION:-[0-9-]*}" | sort -t_ -k7 -u | tail -1)
+    | grep -o "BDTOPO_[0-9-]*_TOUSTHEMES_GPKG_LAMB93_${ZONE}_${BDTOPO_EDITION:-[0-9-]*}" | sort -t_ -k7 -u | tail -1 || true)
   [ -n "$edition" ] || { echo "No BD TOPO GeoPackage ${BDTOPO_EDITION:-} found for zone $ZONE at $FEED" >&2; exit 1; }
   date="${edition##*_}"
   archive=$(curl -sSf "$FEED/$edition" | grep -o 'https://[^"]*\.7z' | sort -u)

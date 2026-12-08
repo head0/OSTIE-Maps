@@ -50,6 +50,8 @@ jobs:
           time python3 elevation.py "$ID" out/grid.tif
           time python3 relief.py "$ID" "out/$ID.relief.pmtiles" out/grid.tif
           time python3 contours.py "$ID" out/grid.tif "out/$ID.contours.pmtiles"
+          sha256sum out/grid.tif
+          python3 digest.py out/*.pmtiles | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Check the relief file
         run: |

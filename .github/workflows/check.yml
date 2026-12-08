@@ -46,6 +46,11 @@ jobs:
           # the table of checksums to the summary.
           ./check_reproducible.sh out | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: Checksums of the files and of their content
+        run: |
+          # To compare with a build made elsewhere: the content can be the same where the bytes are not.
+          { echo; python3 digest.py out/*.pmtiles out/*.names; echo; echo '```'; cat out/TOOLS; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: The files are valid PMTiles
         run: for f in out/*.pmtiles; do pmtiles verify "$f"; done
 
