@@ -1,0 +1,370 @@
+# IGN BD TOPO (France) into the tile layers the OSTIE style reads (schema.json, D-30).
+#
+# Read by Planetiler (https://github.com/onthegomap/planetiler, "custommap" mode):
+#   java -jar planetiler.jar sources/bdtopo.yml --bdtopo=D057.gpkg --bounds=W,S,E,N --output=out.pmtiles
+# Input: the "tous thèmes" GeoPackage of one département, Lambert-93, as published on
+# https://data.geopf.fr/telechargement/resource/BDTOPO (tables and columns of BD TOPO 3.5).
+#
+# Each BD TOPO class is given the `kind` (and for roads the `kind_detail`) OpenStreetMap data has
+# in a Protomaps basemap, so the same style draws both. Only what the style reads is written.
+schema_name: OSTIE base map from IGN BD TOPO
+schema_description: The layers and attributes of the OSTIE style (Protomaps basemap v4 subset), from BD TOPO 3.5
+attribution: © IGN, BD TOPO®
+args:
+  bdtopo:
+    description: Path of the BD TOPO GeoPackage of one département
+    default: bdtopo.gpkg
+sources:
+  bdtopo:
+    type: geopackage
+    local_path: '${ args.bdtopo }'
+    projection: EPSG:2154
+
+definitions:
+  in_service: &in_service
+    etat_de_l_objet: En service
+
+layers:
+
+# The ground: the départements of the file. Outside them the map shows its background colour.
+- id: earth
+  features:
+  - source: bdtopo
+    geometry: polygon
+    # Kept however small, so that every zoom has a tile.
+    min_size: 0
+    include_when:
+      '${ feature.source_layer }': departement
+    attributes:
+    - key: kind
+      value: earth
+
+# Forests at a glance for the small scales (the style's "forest" layer); woods in full below.
+- id: landcover
+  features:
+  - source: bdtopo
+    geometry: polygon
+    min_zoom: 4
+    max_zoom: 7
+    include_when:
+      __all__:
+      - '${ feature.source_layer }': zone_de_vegetation
+      - nature: [Forêt fermée de feuillus, Forêt fermée mixte, Forêt fermée de conifères, Forêt ouverte]
+    attributes:
+    - key: kind
+      value: forest
+  tile_post_process:
+    merge_polygons:
+      min_area: 1
+
+- id: landuse
+  features:
+  - source: bdtopo
+    geometry: polygon
+    min_zoom: 8
+    include_when:
+      __all__:
+      - '${ feature.source_layer }': zone_de_vegetation
+      - nature: [Bois, Forêt fermée de feuillus, Forêt fermée mixte, Forêt fermée de conifères, Forêt ouverte, Peupleraie]
+    attributes:
+    - key: kind
+      value:
+        wood:
+          nature: Bois
+        forest:
+          nature: [Forêt fermée de feuillus, Forêt fermée mixte, Forêt fermée de conifères, Forêt ouverte, Peupleraie]
+  # Nature reserves proper. Regional parks and Natura 2000 sites cover whole districts and would
+  # paint them green: left out.
+  - source: bdtopo
+    geometry: polygon
+    min_zoom: 8
+    include_when:
+      __all__:
+      - '${ feature.source_layer }': parc_ou_reserve
+      - nature: [Réserve naturelle, Réserve biologique]
+    attributes:
+    - key: kind
+      value: nature_reserve
+  tile_post_process:
+    merge_polygons:
+      min_area: 1
+
+- id: water
+  features:
+  # Lakes, ponds, wide rivers. Underground water (position -1) is not drawn.
+  - source: bdtopo
+    geometry: polygon
+    min_zoom: 6
+    include_when:
+      __all__:
+      - '${ feature.source_layer }': surface_hydrographique
+      - *in_service
+    exclude_when:
+      position_par_rapport_au_sol: '-1'
+    attributes:
+    - key: kind
+      value: water
+    # Lakes carry their name; rivers are named along their line, once.
+    - key: name
+      tag_value: cpx_toponyme_de_plan_d_eau
+  - source: bdtopo
+    geometry: line
+    # Short pieces are kept at every zoom: dropping them leaves holes in a road or a stream.
+    min_size: 0
+    min_zoom:
+      default_value: 13
+      overrides:
+        9:
+          classe_de_largeur: [Entre 15 et 50 m, Plus de 50 m]
+          nature: Canal
+    include_when:
+      __all__:
+      - '${ feature.source_layer }': troncon_hydrographique
+      - *in_service
+    exclude_when:
+      __any__:
+      - position_par_rapport_au_sol: '-1'
+      - nature: [Conduit buse, Aqueduc, Ecoulement karstique]
+    attributes:
+    - key: kind
+      value:
+        canal:
+          nature: Canal
+        river:
+          classe_de_largeur: [Entre 15 et 50 m, Plus de 50 m]
+      else: stream
+    - key: name
+      tag_value: cpx_toponyme_de_cours_d_eau
+
+- id: buildings
+  features:
+  - source: bdtopo
+    geometry: polygon
+    # The style draws buildings from zoom 14.
+    min_zoom: 14
+    include_when:
+      __all__:
+      - '${ feature.source_layer }': batiment
+      - etat_de_l_objet: [En service, En ruine]
+    attributes:
+    - key: kind
+      value: building
+
+- id: roads
+  features:
+  # Roads for vehicles. `importance` (1 = links between cities ... 5 = local streets, 6 = access
+  # ways) stands for the OpenStreetMap road class.
+  - source: bdtopo
+    geometry: line
+    # Short pieces are kept at every zoom: dropping them leaves holes in a road or a stream.
+    min_size: 0
+    min_zoom:
+      default_value: 13
+      overrides:
+        6:
+          importance: '1'
+        7:
+          importance: '2'
+        9:
+          importance: ['3', '4']
+        12:
+          importance: '5'
+    include_when:
+      __all__:
+      - '${ feature.source_layer }': troncon_de_route
+      - *in_service
+      - nature: [Type autoroutier, Bretelle, Route à 1 chaussée, Route à 2 chaussées, Rond-point]
+    attributes:
+    - key: kind
+      value:
+        highway:
+          __all__:
+          - nature: [Type autoroutier, Bretelle]
+          - importance: '1'
+        major_road:
+          importance: ['1', '2', '3', '4']
+      else: minor_road
+    - key: kind_detail
+      # The first line that matches wins.
+      value:
+        motorway:
+          __all__:
+          - nature: Type autoroutier
+          - importance: '1'
+        motorway_link:
+          __all__:
+          - nature: Bretelle
+          - importance: '1'
+        trunk_link:
+          __all__:
+          - nature: Bretelle
+          - importance: '2'
+        secondary_link:
+          __all__:
+          - nature: Bretelle
+          - importance: '3'
+        tertiary_link:
+          __all__:
+          - nature: Bretelle
+          - importance: '4'
+        trunk:
+          __any__:
+          - nature: Type autoroutier
+          - importance: '1'
+        primary:
+          importance: '2'
+        secondary:
+          importance: '3'
+        tertiary:
+          importance: '4'
+        residential:
+          importance: '5'
+      else: service
+    - &road_name
+      key: name
+      min_zoom: 14
+      value: '${ coalesce(feature.tags.nom_voie_ban_gauche, feature.tags.cpx_toponyme_route_nommee) }'
+  # Tracks, footpaths and steps: all `path`, drawn dashed.
+  - source: bdtopo
+    geometry: line
+    # Short pieces are kept at every zoom: dropping them leaves holes in a road or a stream.
+    min_size: 0
+    min_zoom:
+      default_value: 13
+      overrides:
+        12:
+          nature: [Route empierrée, Chemin]
+    include_when:
+      __all__:
+      - '${ feature.source_layer }': troncon_de_route
+      - *in_service
+      - nature: [Route empierrée, Chemin, Sentier, Escalier]
+    attributes:
+    - key: kind
+      value: path
+    - key: kind_detail
+      value:
+        track:
+          nature: [Route empierrée, Chemin]
+        steps:
+          nature: Escalier
+      else: path
+    - *road_name
+  - source: bdtopo
+    geometry: line
+    # Short pieces are kept at every zoom: dropping them leaves holes in a road or a stream.
+    min_size: 0
+    min_zoom:
+      default_value: 13
+      overrides:
+        8:
+          nature: [LGV, Voie ferrée principale]
+    include_when:
+      __all__:
+      - '${ feature.source_layer }': troncon_de_voie_ferree
+      - *in_service
+    attributes:
+    - key: kind
+      value: rail
+    - key: kind_detail
+      value: rail
+
+# BD TOPO has administrative areas, not their limits as lines, and a mapping file cannot turn an
+# area into its outline. The areas are written as they are: the style's line layer draws their
+# outline. (A limit shared by two communes is therefore drawn twice.)
+- id: boundaries
+  features:
+  - source: bdtopo
+    geometry: polygon
+    min_size: 0
+    min_zoom:
+      default_value: 10
+      overrides:
+        3:
+          '${ feature.source_layer }': region
+        8:
+          '${ feature.source_layer }': departement
+    include_when:
+      '${ feature.source_layer }': [region, departement, commune]
+    attributes:
+    - key: kind
+      value:
+        region:
+          '${ feature.source_layer }': region
+        county:
+          '${ feature.source_layer }': departement
+      else: locality
+
+- id: places
+  features:
+  # Communes by population while the map is small: the label sits inside the commune.
+  - source: bdtopo
+    geometry: polygon_point_on_surface
+    min_zoom: '${ feature.tags.population >= 100000 ? 6 : feature.tags.population >= 20000 ? 8 : feature.tags.population >= 5000 ? 9 : feature.tags.population >= 1000 ? 10 : 11 }'
+    max_zoom: 11
+    include_when:
+      '${ feature.source_layer }': commune
+    attributes:
+    - key: kind
+      value: locality
+    - key: name
+      tag_value: nom_officiel
+    - key: population_rank
+      value: '${ feature.tags.population >= 1000000 ? 12 : feature.tags.population >= 500000 ? 11 : feature.tags.population >= 200000 ? 10 : feature.tags.population >= 100000 ? 9 : feature.tags.population >= 50000 ? 8 : feature.tags.population >= 20000 ? 7 : feature.tags.population >= 10000 ? 6 : feature.tags.population >= 5000 ? 5 : feature.tags.population >= 2000 ? 4 : feature.tags.population >= 1000 ? 3 : feature.tags.population >= 200 ? 2 : 1 }'
+  # From zoom 12, the inhabited places themselves (towns, villages, hamlets, farms), where they
+  # stand. `importance` 1 is a town or a large village, 6 an isolated house.
+  - source: bdtopo
+    geometry: innermost_point
+    min_zoom:
+      default_value: 14
+      overrides:
+        12:
+          importance: ['1', '2', '3']
+        13:
+          importance: ['4', '5']
+    include_when:
+      __all__:
+      - '${ feature.source_layer }': zone_d_habitation
+      - *in_service
+    exclude_when:
+      toponyme: ''
+    attributes:
+    - key: kind
+      value: locality
+    - key: name
+      tag_value: toponyme
+    - key: population_rank
+      value:
+        4:
+          importance: '1'
+        3:
+          importance: '2'
+        2:
+          importance: ['3', '4']
+      else: 1
+  # Named places without houses (woods, fields, hills), as on the IGN map.
+  - source: bdtopo
+    geometry: point
+    min_zoom: 14
+    include_when:
+      '${ feature.source_layer }': lieu_dit_non_habite
+    exclude_when:
+      toponyme: ''
+    attributes:
+    - key: kind
+      value: locality
+    - key: name
+      tag_value: toponyme
+    - key: population_rank
+      value: 1
+  - source: bdtopo
+    geometry: polygon_point_on_surface
+    min_zoom: 5
+    max_zoom: 8
+    include_when:
+      '${ feature.source_layer }': region
+    attributes:
+    - key: kind
+      value: region
+    - key: name
+      tag_value: nom_officiel

@@ -6,6 +6,7 @@
 #
 # Requires `pmtiles` (https://github.com/protomaps/go-pmtiles/releases), `jq`, `curl`,
 # and `python3` with `pip install osmium pmtiles pillow numpy`.
+# A region whose "base" is "bdtopo" (IGN BD TOPO, France) also needs what sources/bdtopo.sh lists.
 # Data: OpenStreetMap via the Protomaps daily build and the Geofabrik extracts,
 # © OpenStreetMap contributors, ODbL; elevation from Terrain Tiles on AWS Open Data.
 #
@@ -34,12 +35,14 @@ SOURCE="https://build.protomaps.com/${BUILD}.pmtiles"
 echo "Protomaps build: $BUILD"
 
 # One catalogue entry for a built file: id, name, file, size, checksum, bounding box, max zoom.
+# A map that is not made from OpenStreetMap also carries its own credit line ("attribution").
 entry() {
   local id="$1" name="$2" file="$3" maxzoom="$4" bbox="$5"
   jq -n --arg id "$id" --arg name "$name" --arg file "$file" --arg url "$BASE_URL/$file" \
     --argjson bytes "$(stat -c %s "$OUT/$file")" --arg sha256 "$(sha256sum "$OUT/$file" | cut -d' ' -f1)" \
-    --argjson maxzoom "$maxzoom" --argjson bbox "$bbox" \
-    '{id: $id, name: $name, file: $file, url: $url, bytes: $bytes, sha256: $sha256, bbox: $bbox, maxzoom: $maxzoom}'
+    --argjson maxzoom "$maxzoom" --argjson bbox "$bbox" --arg credit "${CREDIT:-}" \
+    '{id: $id, name: $name, file: $file, url: $url, bytes: $bytes, sha256: $sha256, bbox: $bbox, maxzoom: $maxzoom}
+      + (if $credit != "" then {attribution: $credit} else {} end)'
 }
 
 : > "$OUT/regions.jsonl"
@@ -51,7 +54,21 @@ for i in $(seq 0 $((count - 1))); do
   maxzoom=$(jq -r .maxzoom <<< "$region")
   jq '{type: "Polygon", coordinates: [.polygon]}' <<< "$region" > "$OUT/$id.geojson"
   bbox=$(jq -c '[(.polygon | map(.[0]) | min), (.polygon | map(.[1]) | min), (.polygon | map(.[0]) | max), (.polygon | map(.[1]) | max)]' <<< "$region")
-  pmtiles extract "$SOURCE" "$OUT/$id.pmtiles" --region="$OUT/$id.geojson" --maxzoom="$maxzoom"
+  # The base map, from the source the region names in "base" (OpenStreetMap by default).
+  case "$(jq -r '.base // "osm"' <<< "$region")" in
+    osm)
+      CREDIT=""
+      pmtiles extract "$SOURCE" "$OUT/$id.pmtiles" --region="$OUT/$id.geojson" --maxzoom="$maxzoom"
+      ;;
+    bdtopo)
+      CREDIT=$("$(dirname "$0")/sources/bdtopo.sh" "$OUT/$id.pmtiles" "$maxzoom" \
+        "$(jq -r 'join(",")' <<< "$bbox")" "$(jq -r '.bdtopo' <<< "$region")")
+      ;;
+    *)
+      echo "Region $id: unknown base \"$(jq -r .base <<< "$region")\"" >&2
+      exit 1
+      ;;
+  esac
   rm "$OUT/$id.geojson"
 
   # Names of the region, from the OpenStreetMap extracts listed in "osm" (shared between regions).
@@ -82,6 +99,7 @@ for i in $(seq 0 $((count - 1))); do
 done
 rm -rf "$OUT/pbf"
 
+CREDIT=""
 pmtiles extract "$SOURCE" "$OUT/world.pmtiles" --bbox=-180,-85,180,85 --maxzoom="$WORLD_MAXZOOM"
 world=$(entry world World world.pmtiles "$WORLD_MAXZOOM" '[-180,-85,180,85]')
 

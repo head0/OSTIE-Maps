@@ -1,0 +1,18 @@
+{
+  "regions": [
+    {
+      "id": "fixture-osm",
+      "name": "Fixture: Schengen from OpenStreetMap",
+      "maxzoom": 15,
+      "polygon": [[6.30, 49.40], [6.45, 49.40], [6.45, 49.50], [6.30, 49.50], [6.30, 49.40]]
+    },
+    {
+      "id": "fixture-bdtopo",
+      "name": "Fixture: Schengen from BD TOPO",
+      "maxzoom": 15,
+      "base": "bdtopo",
+      "bdtopo": "D057",
+      "polygon": [[6.30, 49.40], [6.45, 49.40], [6.45, 49.50], [6.30, 49.50], [6.30, 49.40]]
+    }
+  ]
+}

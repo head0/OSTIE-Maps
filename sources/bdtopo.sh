@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Builds the base map of one region from IGN BD TOPO (France), in the tile layers the app's
+# style reads. Called by build.sh for the regions whose "base" is "bdtopo".
+#
+# Downloads the latest "tous thèmes" GeoPackage of the département from IGN's Géoplateforme
+# (a few hundred MB, 2 to 3 GB once unpacked) and converts it with Planetiler and bdtopo.yml.
+#
+# Requires `curl`, `7z` and Java 25 or later. Planetiler is downloaded if PLANETILER_JAR is not set.
+# Data: © IGN, BD TOPO®, Licence Ouverte / Open Licence 2.0 (Etalab).
+#
+# Usage: sources/bdtopo.sh OUT.pmtiles MAXZOOM WEST,SOUTH,EAST,NORTH ZONE
+#   ZONE = the département as IGN names it: D057 for Moselle, D013 for Bouches-du-Rhône.
+# Prints the credit line of the data (with its date) on standard output; everything else on standard error.
+set -euo pipefail
+
+OUT="$(realpath -m "$1")"
+MAXZOOM="$2"
+BOUNDS="$3"
+ZONE="$4"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+PLANETILER_VERSION=0.11.2
+FEED="https://data.geopf.fr/telechargement/resource/BDTOPO"
+WORK="$(dirname "$OUT")/bdtopo-$ZONE"
+mkdir -p "$WORK"
+
+{
+  # The editions of the département, named ..._<ZONE>_<YYYY-MM-DD>: the last one is the latest.
+  edition=$(curl -sSf "$FEED?zone=$ZONE&format=GPKG&pageSize=50" \
+    | grep -o "BDTOPO_[0-9-]*_TOUSTHEMES_GPKG_LAMB93_${ZONE}_[0-9-]*" | sort -t_ -k7 -u | tail -1)
+  [ -n "$edition" ] || { echo "No BD TOPO GeoPackage found for zone $ZONE at $FEED" >&2; exit 1; }
+  date="${edition##*_}"
+  archive=$(curl -sSf "$FEED/$edition" | grep -o 'https://[^"]*\.7z' | sort -u)
+  [ "$(wc -l <<< "$archive")" -eq 1 ] || { echo "Expected one archive for $edition, found: $archive" >&2; exit 1; }
+  echo "BD TOPO: $archive"
+
+  gpkg="$WORK/$edition.gpkg"
+  if [ ! -f "$gpkg" ]; then
+    curl -sSfL --retry 3 -o "$WORK/$edition.7z" "$archive"
+    7z e -y -bd -o"$WORK/unpacked" "$WORK/$edition.7z" '*.gpkg' -r > /dev/null
+    mv "$WORK"/unpacked/*.gpkg "$gpkg"
+    rm -r "$WORK/unpacked" "$WORK/$edition.7z"
+  fi
+
+  jar="${PLANETILER_JAR:-$WORK/planetiler-$PLANETILER_VERSION.jar}"
+  [ -f "$jar" ] || curl -sSfL -o "$jar" \
+    "https://github.com/onthegomap/planetiler/releases/download/v$PLANETILER_VERSION/planetiler.jar"
+
+  # The mapping is copied next to the data so Planetiler's working files stay out of the repository.
+  cp "$HERE/bdtopo.yml" "$WORK/bdtopo.yml"
+  (cd "$WORK" && "${JAVA:-java}" -Djava.util.logging.config.file="$HERE/logging.properties" -jar "$jar" bdtopo.yml \
+    --bdtopo="$gpkg" --bounds="$BOUNDS" --minzoom=0 --maxzoom="$MAXZOOM" \
+    --output="$OUT" --force --tmpdir="$WORK/tmp")
+  [ -n "${BDTOPO_KEEP:-}" ] || rm -rf "$WORK"
+} >&2
+
+echo "© IGN, BD TOPO® $date, Licence Ouverte 2.0"
