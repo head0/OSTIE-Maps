@@ -12,7 +12,7 @@ Where the named source has no data (LiDAR stops at the border), the grid keeps C
 Requires GDAL's command-line tools (`apt-get install gdal-bin`) and `numpy`.
 
 Usage: elevation.py REGION_ID GRID.tif
-  REGIONS=fixtures.json   reads the region from another file than regions.json
+  REGIONS=fixtures-elevation.json   reads the region from another file than regions.json
   ELEVATION_SOURCE=path   reads the source from a local copy (any GDAL raster) instead of its address
 """
 import json

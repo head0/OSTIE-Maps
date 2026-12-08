@@ -1,0 +1,334 @@
+{
+  "format": "ostie-map-tiles",
+  "version": "1",
+  "based_on": "Protomaps basemap schema, version 4, restricted to what style.json reads",
+  "maxzoom": 15,
+  "layers": {
+    "boundaries": {
+      "geometry": [
+        "any"
+      ],
+      "attributes": {}
+    },
+    "buildings": {
+      "geometry": [
+        "Polygon"
+      ],
+      "attributes": {}
+    },
+    "earth": {
+      "geometry": [
+        "Polygon"
+      ],
+      "attributes": {}
+    },
+    "landcover": {
+      "geometry": [
+        "Polygon"
+      ],
+      "attributes": {
+        "kind": [
+          "forest"
+        ]
+      }
+    },
+    "landuse": {
+      "geometry": [
+        "Polygon"
+      ],
+      "attributes": {
+        "kind": [
+          "forest",
+          "nature_reserve",
+          "park",
+          "wood"
+        ]
+      }
+    },
+    "places": {
+      "geometry": [
+        "any"
+      ],
+      "attributes": {
+        "kind": [
+          "country",
+          "locality",
+          "region"
+        ],
+        "name": [],
+        "population_rank": []
+      }
+    },
+    "roads": {
+      "geometry": [
+        "any"
+      ],
+      "attributes": {
+        "kind": [
+          "highway",
+          "major_road",
+          "minor_road",
+          "other",
+          "path",
+          "rail"
+        ],
+        "kind_detail": [
+          "secondary",
+          "secondary_link",
+          "tertiary",
+          "tertiary_link"
+        ],
+        "name": []
+      }
+    },
+    "water": {
+      "geometry": [
+        "LineString",
+        "Polygon"
+      ],
+      "attributes": {
+        "name": []
+      }
+    }
+  },
+  "style_layers": [
+    {
+      "id": "earth",
+      "layer": "earth",
+      "geometry": [
+        "Polygon"
+      ],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {}
+    },
+    {
+      "id": "forest",
+      "layer": "landcover",
+      "geometry": [
+        "Polygon"
+      ],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "kind": [
+          "forest"
+        ]
+      }
+    },
+    {
+      "id": "landuse",
+      "layer": "landuse",
+      "geometry": [
+        "Polygon"
+      ],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "kind": [
+          "forest",
+          "nature_reserve",
+          "park",
+          "wood"
+        ]
+      }
+    },
+    {
+      "id": "water",
+      "layer": "water",
+      "geometry": [
+        "Polygon"
+      ],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {}
+    },
+    {
+      "id": "waterways",
+      "layer": "water",
+      "geometry": [
+        "LineString"
+      ],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {}
+    },
+    {
+      "id": "buildings",
+      "layer": "buildings",
+      "geometry": [
+        "Polygon"
+      ],
+      "minzoom": 14,
+      "maxzoom": 24,
+      "reads": {}
+    },
+    {
+      "id": "paths",
+      "layer": "roads",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "kind": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "rail",
+      "layer": "roads",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "kind": [
+          "rail"
+        ]
+      }
+    },
+    {
+      "id": "roads-minor",
+      "layer": "roads",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "kind": [
+          "minor_road",
+          "other"
+        ]
+      }
+    },
+    {
+      "id": "roads-yellow",
+      "layer": "roads",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "kind": [
+          "major_road"
+        ],
+        "kind_detail": [
+          "secondary",
+          "secondary_link",
+          "tertiary",
+          "tertiary_link"
+        ]
+      }
+    },
+    {
+      "id": "roads-orange",
+      "layer": "roads",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "kind": [
+          "major_road"
+        ],
+        "kind_detail": [
+          "secondary",
+          "secondary_link",
+          "tertiary",
+          "tertiary_link"
+        ]
+      }
+    },
+    {
+      "id": "highways",
+      "layer": "roads",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "kind": [
+          "highway"
+        ]
+      }
+    },
+    {
+      "id": "boundaries",
+      "layer": "boundaries",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {}
+    },
+    {
+      "id": "water-names",
+      "layer": "water",
+      "geometry": [
+        "Polygon"
+      ],
+      "minzoom": 10,
+      "maxzoom": 24,
+      "reads": {
+        "name": []
+      }
+    },
+    {
+      "id": "waterway-names",
+      "layer": "water",
+      "geometry": [
+        "LineString"
+      ],
+      "minzoom": 12,
+      "maxzoom": 24,
+      "reads": {
+        "name": []
+      }
+    },
+    {
+      "id": "road-names",
+      "layer": "roads",
+      "geometry": [],
+      "minzoom": 15,
+      "maxzoom": 24,
+      "reads": {
+        "name": []
+      }
+    },
+    {
+      "id": "places-locality",
+      "layer": "places",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "kind": [
+          "locality"
+        ],
+        "name": [],
+        "population_rank": []
+      }
+    },
+    {
+      "id": "places-region",
+      "layer": "places",
+      "geometry": [],
+      "minzoom": 5,
+      "maxzoom": 9,
+      "reads": {
+        "kind": [
+          "region"
+        ],
+        "name": []
+      }
+    },
+    {
+      "id": "places-country",
+      "layer": "places",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 8,
+      "reads": {
+        "kind": [
+          "country"
+        ],
+        "name": []
+      }
+    }
+  ]
+}

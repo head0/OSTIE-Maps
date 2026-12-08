@@ -1,6 +1,6 @@
 name: Elevation and contours
 
-# Builds three small fixed areas (10 km squares of fixtures.json), one per elevation source, and
+# Builds three small fixed areas (10 km squares of fixtures-elevation.json), one per elevation source, and
 # checks the files they give: the altitude read at a summit against its published value, the rules
 # of the contours file, both valid PMTiles.
 #   Kneiff, 560 m, highest point of Luxembourg: from Copernicus (within 10 m) and from the LiDAR (2 m)
@@ -30,7 +30,7 @@ jobs:
           - { id: kneiff-lidar, lon: 6.03709, lat: 50.15773, metres: 560, tolerance: 2, optional: true }
           - { id: hohneck-rgealti, lon: 7.01629, lat: 48.03761, metres: 1363, tolerance: 2, optional: true }
     env:
-      REGIONS: fixtures.json
+      REGIONS: fixtures-elevation.json
       ID: ${{ matrix.id }}
     steps:
       - uses: actions/checkout@v4
