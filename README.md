@@ -29,6 +29,8 @@ Only the two most recent releases are kept.
 | `provence` | Gap, Arles, Marseille, Toulon |
 | `normandie` | Normandy, Cotentin included |
 
+A region can name the source of its base map with `"base"`: `"osm"` (the default: OpenStreetMap, cut from the Protomaps daily build) or `"bdtopo"` (IGN BD TOPO, France only; give the département as IGN names it, for example `"bdtopo": "D057"`). Whatever the source, the file has the same layers, so the app draws it with the same style. None of the published regions uses `bdtopo` yet.
+
 To add a region, add an entry to `regions.json`: an `id` (lowercase, dashes), a `name`, a `maxzoom` (15 = full detail) and a `polygon` of `[longitude, latitude]` points, closed (last point = first point), and `osm`, the [Geofabrik](https://download.geofabrik.de) extracts that cover it (their path without `-latest.osm.pbf`; names outside these extracts are not searchable). An optional `relief_maxzoom` sets the finest zoom of the relief file (12 by default, about 25 m per pixel; each step more is four times the size). Then run *Actions* → *Publish maps* → *Run workflow*.
 
 ## Build locally
@@ -40,8 +42,51 @@ Requires [`pmtiles`](https://github.com/protomaps/go-pmtiles/releases), `jq`, `c
 ./build.sh out https://example.org/maps 20261101
 ```
 
+A region built from BD TOPO also needs `7z`, Java 25 or later and, for the download, about 3 GB of free disk per département; see [`sources/bdtopo.sh`](sources/bdtopo.sh).
+
+## One schema for every source
+
+The app has one map style. It reads a fixed list of tile layers and attribute values, written in [`schema.json`](schema.json) (described in `docs/formats/map-tiles.md` in the OSTIE repository): the Protomaps basemap layers, restricted to what the style uses. OpenStreetMap maps already have that shape. Any other source is converted into it:
+
+| Source | `base` | Tool | Mapping |
+| --- | --- | --- | --- |
+| OpenStreetMap | `osm` | `pmtiles extract` from the Protomaps build | none needed |
+| IGN BD TOPO (France) | `bdtopo` | [Planetiler](https://github.com/onthegomap/planetiler) 0.11.2 | [`sources/bdtopo.yml`](sources/bdtopo.yml), summary in [`sources/bdtopo.md`](sources/bdtopo.md) |
+
+To add a source:
+
+1. Write `sources/<name>.yml`, a Planetiler mapping file that gives each class of the source the layer and the `kind` of `schema.json` (start from `bdtopo.yml`), and `sources/<name>.sh`, which fetches the data and runs Planetiler (same arguments as `bdtopo.sh`; it prints the credit line of the data).
+2. Add the name to the `case` of `build.sh`, and a region using it to [`fixtures.json`](fixtures.json).
+3. Run the checks below. `check_schema.py` must find features for every layer of the style, or the layer must be listed as empty for a stated reason.
+
+## Check a map
+
+```bash
+pip install pmtiles mapbox-vector-tile
+python3 check_schema.py out/luxembourg.pmtiles      # what each layer of the style would draw
+python3 check_schema.py --check-schema schema.json  # schema.json still matches the style
+```
+
+`check_schema.py` decodes every tile and applies the style's own filters; it fails if a layer of the style finds nothing. The *Check the pipeline* workflow runs it on every pull request, on the small area of `fixtures.json` (Schengen) built from each source, and attaches pictures of both maps.
+
+## See a map (viewer)
+
+[`viewer/`](viewer) is a page that shows a map file with the app's own style and fonts, as the phone does. It works offline.
+
+```bash
+(cd viewer && npm ci)          # once: fetches MapLibre GL JS and the PMTiles library
+python3 viewer/serve.py out    # prints the address to open, one per map of the folder
+```
+
+Choose the map, and optionally the world map, the relief file (hillshade) and the contours file, in the form or in the address: `?map=luxembourg.pmtiles&relief=luxembourg.relief.pmtiles&contours=luxembourg.contours.pmtiles`. The viewer gives the contours file to the style as the source `contours`; it shows once the style has layers for it.
+
+The style and fonts in `viewer/style` are a copy of the app's: after a change of style in the OSTIE repository, run `viewer/sync-style.sh PATH_TO_OSTIE`, then `python3 check_schema.py --print-schema > schema.json`.
+
+`node viewer/screenshot.js out pictures luxembourg.pmtiles --view 12/49.61/6.13` saves pictures with a headless browser (needs Playwright) and fails if the map is blank or the page reports an error.
+
 ## Licences
 
 - **Map data:** © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/). Tiles produced with [Protomaps](https://protomaps.com); names read from the [Geofabrik](https://download.geofabrik.de) extracts. Anyone showing these maps must credit OpenStreetMap; the OSTIE app does so on the map.
+- **Map data of regions built from BD TOPO:** © [IGN](https://geoservices.ign.fr/bdtopo), BD TOPO®, under the [Licence Ouverte / Open Licence 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/). The catalogue carries the credit line and the date of the data for each such region.
 - **Elevation:** [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS Open Data (SRTM, EU-DEM and others); credits in their [attribution list](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 - **Scripts and workflow:** GPL-3.0, like OSTIE. See [LICENSE](LICENSE).

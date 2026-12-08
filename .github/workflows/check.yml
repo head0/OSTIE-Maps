@@ -1,0 +1,92 @@
+name: Check the pipeline
+
+# On every pull request: builds one small fixed area (Schengen, where Luxembourg, France and
+# Germany meet) from each map source, checks each file holds what the app's style draws, and
+# attaches pictures of both in the viewer. Publishes nothing.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        # "bash" by name stops a step when any command of a pipe fails (the checks are piped to tee).
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pmtiles
+        run: |
+          curl -sSfL https://github.com/protomaps/go-pmtiles/releases/download/v1.31.0/go-pmtiles_1.31.0_Linux_x86_64.tar.gz \
+            | tar xz -C /usr/local/bin pmtiles
+
+      - name: Install Java (Planetiler, for the BD TOPO source)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Install the Python tools
+        run: pip install osmium pmtiles pillow numpy mapbox-vector-tile
+
+      - name: The schema file matches the style
+        run: python3 check_schema.py --check-schema schema.json
+
+      - name: Build the fixture area from each source
+        run: |
+          # relief.py and names.py look a region up in regions.json: the fixtures take its place here.
+          cp fixtures.json regions.json
+          ./build.sh out https://example.org/fixture
+
+      - name: The files are valid PMTiles
+        run: for f in out/*.pmtiles; do pmtiles verify "$f"; done
+
+      - name: The catalogue has its documented shape
+        run: |
+          jq -e '
+            (keys == ["attribution", "build", "format", "regions", "version", "world"])
+            and .format == "ostie-map-catalogue" and .version == "1"
+            and ([.regions[], .world] | all(
+              (keys - ["attribution", "contours", "names", "relief"]) == ["bbox", "bytes", "file", "id", "maxzoom", "name", "sha256", "url"]
+              and (.bbox | length == 4) and (.sha256 | length == 64)))
+          ' out/catalogue.json
+
+      - name: Each map holds what the style draws
+        run: |
+          # Empty for a good reason in this area: no lake with a name; Protomaps tiles have no
+          # region names; BD TOPO has no motorway on the French side here and no country names.
+          python3 check_schema.py out/fixture-osm.pmtiles --may-be-empty water-names,places-region | tee check-osm.txt
+          python3 check_schema.py out/fixture-bdtopo.pmtiles --may-be-empty water-names,highways,places-country | tee check-bdtopo.txt
+          {
+            echo '### OpenStreetMap (Protomaps)'; echo '```'; sed -n '1,/^$/p' check-osm.txt; echo '```'
+            echo '### BD TOPO (Planetiler)'; echo '```'; sed -n '1,/^$/p' check-bdtopo.txt; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install the viewer and a browser
+        working-directory: viewer
+        run: |
+          npm ci
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Pictures of both maps in the viewer
+        run: |
+          node viewer/screenshot.js out screenshots \
+            fixture-osm.pmtiles,fixture-osm.relief.pmtiles fixture-bdtopo.pmtiles,fixture-bdtopo.relief.pmtiles \
+            --view 12/49.45/6.375 --view 15/49.4426/6.3586
+
+      - name: Attach the pictures and the counts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fixture
+          path: |
+            screenshots/
+            check-*.txt
+            out/catalogue.json
