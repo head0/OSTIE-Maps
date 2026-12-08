@@ -63,7 +63,7 @@ python3 check.py relief out/kneiff.relief.pmtiles 6.03709 50.15773 560 10   # Kn
 python3 check.py contours out/kneiff.contours.pmtiles 6.03709 50.15773 560  # rules of the format, and the line round the summit
 ```
 
-The *Elevation and contours* workflow does exactly this on every pull request.
+The *Elevation and contours* workflow does this on every pull request for one 10 km square per source (only the Copernicus one blocks: the other two read national servers). Its *luxembourg* job, on demand, builds the whole Luxembourg region from the LiDAR: about 6 minutes on a GitHub runner, 17 MB of contours and 14 MB of relief (08/12/2026). `luxembourg` is the first region with an `elevation` key.
 
 ## Build locally
 
