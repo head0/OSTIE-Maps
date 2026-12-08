@@ -4,6 +4,7 @@
       "id": "fixture-osm",
       "name": "Fixture: Schengen from OpenStreetMap",
       "maxzoom": 15,
+      "osm": ["europe/luxembourg"],
       "polygon": [[6.30, 49.40], [6.45, 49.40], [6.45, 49.50], [6.30, 49.50], [6.30, 49.40]]
     },
     {
@@ -12,6 +13,7 @@
       "maxzoom": 15,
       "base": "bdtopo",
       "bdtopo": "D057",
+      "elevation": "copernicus",
       "polygon": [[6.30, 49.40], [6.45, 49.40], [6.45, 49.50], [6.30, 49.50], [6.30, 49.40]]
     }
   ]

@@ -1,0 +1,9 @@
+# The Python tools of the build and of its checks, at the versions the workflows install.
+# The bytes of the relief tiles come from Pillow's compression: change a version here on purpose,
+# and expect new checksums for the same inputs when you do.
+osmium==4.3.2
+pmtiles==3.8.1
+pillow==13.0.0
+numpy==2.5.3
+# Only for the checks (check.py, check_schema.py): it reads tiles, it writes nothing.
+mapbox-vector-tile==2.2.0

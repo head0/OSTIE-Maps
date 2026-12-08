@@ -4,7 +4,7 @@
 Format: docs/formats/names-file.md in the OSTIE repository. Requires `pip install osmium`.
 Data: OpenStreetMap extracts (.osm.pbf, e.g. from download.geofabrik.de), © OpenStreetMap contributors, ODbL.
 
-Usage: names.py REGION_ID OUT.db BUILD FILE.osm.pbf [FILE.osm.pbf ...]
+Usage: names.py REGION_ID OUT.db FILE.osm.pbf [FILE.osm.pbf ...]
 """
 import json
 import math
@@ -51,6 +51,17 @@ def inside(lat, lon, polygon):
     return hit
 
 
+def date_of(files):
+    """The date of the data (YYYYMMDD), as the extracts state it themselves; the oldest if they differ.
+
+    Not the day of the build: the same extracts must give the same file on any day.
+    """
+    stamps = [osmium.io.Reader(path).header().get("osmosis_replication_timestamp") for path in files]
+    if not all(stamps):
+        raise SystemExit("An extract does not state the date of its data (osmosis_replication_timestamp)")
+    return min(stamps)[:10].replace("-", "")
+
+
 def read(files, polygon):
     places, ways, houses = [], [], []
     seen = set()
@@ -95,7 +106,7 @@ def read(files, polygon):
     return places, ways, houses
 
 
-def build(region, out, build_date, files):
+def build(region, out, files):
     polygon = region["polygon"]
     places, ways, houses = read(files, polygon)
 
@@ -137,7 +148,7 @@ def build(region, out, build_date, files):
                            PRIMARY KEY(street, number)) WITHOUT ROWID;
     """)
     db.executemany("INSERT INTO meta VALUES (?, ?)", [
-        ("format", "ostie-names"), ("version", "1"), ("region", region["id"]), ("build", build_date),
+        ("format", "ostie-names"), ("version", "1"), ("region", region["id"]), ("build", date_of(files)),
         ("attribution", "© OpenStreetMap contributors, ODbL")])
 
     def micro(at):
@@ -177,7 +188,8 @@ def build(region, out, build_date, files):
 
 
 if __name__ == "__main__":
-    region_id, out, build_date, *pbf = sys.argv[1:]
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "regions.json"), encoding="utf-8") as f:
+    region_id, out, *pbf = sys.argv[1:]
+    default = os.path.join(os.path.dirname(os.path.abspath(__file__)), "regions.json")
+    with open(os.environ.get("REGIONS", default), encoding="utf-8") as f:
         region = next(r for r in json.load(f)["regions"] if r["id"] == region_id)
-    build(region, out, build_date, pbf)
+    build(region, out, pbf)
