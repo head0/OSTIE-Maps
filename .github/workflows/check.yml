@@ -81,7 +81,7 @@ jobs:
           # Empty for a good reason in this area: no lake with a name; Protomaps tiles have no
           # region names; BD TOPO has no motorway on the French side here and no country names.
           python3 check_schema.py out/fixture-osm.pmtiles --may-be-empty water-names,places-region | tee check-osm.txt
-          python3 check_schema.py out/fixture-bdtopo.pmtiles --may-be-empty water-names,highways,places-country | tee check-bdtopo.txt
+          python3 check_schema.py out/fixture-bdtopo.pmtiles --may-be-empty water-names,highways,highways-casing,places-country | tee check-bdtopo.txt
           {
             echo '### OpenStreetMap (Protomaps)'; echo '```'; sed -n '1,/^$/p' check-osm.txt; echo '```'
             echo '### BD TOPO (Planetiler)'; echo '```'; sed -n '1,/^$/p' check-bdtopo.txt; echo '```'

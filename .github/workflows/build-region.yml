@@ -49,7 +49,7 @@ jobs:
       - name: Check
         run: |
           for f in out/*.pmtiles; do pmtiles verify "$f"; done
-          python3 check_schema.py "out/$REGION.pmtiles" --may-be-empty water-names,highways,places-country | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 check_schema.py "out/$REGION.pmtiles" --may-be-empty water-names,highways,highways-casing,places-country | tee -a "$GITHUB_STEP_SUMMARY"
           python3 check.py contours "out/$REGION.contours.pmtiles" 5 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
