@@ -20,6 +20,12 @@ jobs:
       - name: Install pmtiles
         run: sudo ./install_pmtiles.sh
 
+      - name: Install Java (Planetiler, for a region built from BD TOPO)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
       - name: Install GDAL and tippecanoe (only when a region names its elevation source)
         run: |
           if jq -e 'any(.regions[]; has("elevation"))' regions.json > /dev/null; then

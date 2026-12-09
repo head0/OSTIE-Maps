@@ -29,8 +29,9 @@ Only the two most recently published releases are kept.
 | `metz-luxembourg` | A band from Metz to Luxembourg City |
 | `provence` | Gap, Arles, Marseille, Toulon |
 | `normandie` | Normandy, Cotentin included |
+| `thionville-metz` | Thionville to Metz, **trial map drawn from BD TOPO** (not OpenStreetMap), with RGE ALTI relief and contours |
 
-A region can name the source of its base map with `"base"`: `"osm"` (the default: OpenStreetMap, cut from the Protomaps daily build) or `"bdtopo"` (IGN BD TOPO, France only; give the département as IGN names it, for example `"bdtopo": "D057"`). Whatever the source, the file has the same layers, so the app draws it with the same style. None of the published regions uses `bdtopo` yet.
+A region can name the source of its base map with `"base"`: `"osm"` (the default: OpenStreetMap, cut from the Protomaps daily build) or `"bdtopo"` (IGN BD TOPO, France only; give the département as IGN names it, for example `"bdtopo": "D057"`). Whatever the source, the file has the same layers, so the app draws it with the same style. `thionville-metz` is the first region that uses it (with `"elevation": "rgealti"`): the *Build one region* workflow builds any region of `regions.json` whole, on demand, and attaches the files without publishing them (D057 map 33 MB in about 1 min, RGE ALTI grid 2.5 min, contours 3.4 MB, relief 2.8 MB, 09/12/2026). Its rectangle (6.00 to 6.45 E, 49.02 to 49.47 N) is empty where it crosses into Germany and Luxembourg (north-east corner) and, along its west edge, where it reaches Meurthe-et-Moselle.
 
 To add a region, add an entry to `regions.json`: an `id` (lowercase, dashes), a `name`, a `maxzoom` (15 = full detail) and a `polygon` of `[longitude, latitude]` points, closed (last point = first point), and `osm`, the [Geofabrik](https://download.geofabrik.de) extracts that cover it (their path without `-latest.osm.pbf`; names outside these extracts are not searchable). An optional `relief_maxzoom` sets the finest zoom of the relief file (12 by default, about 25 m per pixel; each step more is four times the size). Then run *Actions* → *Publish maps* → *Run workflow*.
 

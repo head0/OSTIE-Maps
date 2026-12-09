@@ -21,6 +21,7 @@
       "maxzoom": 15,
       "base": "bdtopo",
       "bdtopo": "D057",
+      "osm": ["europe/france/lorraine"],
       "elevation": "rgealti",
       "polygon": [[6.00, 49.02], [6.45, 49.02], [6.45, 49.47], [6.00, 49.47], [6.00, 49.02]]
     },
