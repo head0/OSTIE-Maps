@@ -164,26 +164,63 @@
       "reads": {}
     },
     {
-      "id": "paths",
+      "id": "roads-minor-casing",
       "layer": "roads",
       "geometry": [],
       "minzoom": 0,
       "maxzoom": 24,
       "reads": {
         "kind": [
-          "path"
+          "minor_road",
+          "other"
         ]
       }
     },
     {
-      "id": "rail",
+      "id": "roads-yellow-casing",
       "layer": "roads",
       "geometry": [],
       "minzoom": 0,
       "maxzoom": 24,
       "reads": {
         "kind": [
-          "rail"
+          "major_road"
+        ],
+        "kind_detail": [
+          "secondary",
+          "secondary_link",
+          "tertiary",
+          "tertiary_link"
+        ]
+      }
+    },
+    {
+      "id": "roads-orange-casing",
+      "layer": "roads",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "kind": [
+          "major_road"
+        ],
+        "kind_detail": [
+          "secondary",
+          "secondary_link",
+          "tertiary",
+          "tertiary_link"
+        ]
+      }
+    },
+    {
+      "id": "highways-casing",
+      "layer": "roads",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "kind": [
+          "highway"
         ]
       }
     },
@@ -245,6 +282,42 @@
       "reads": {
         "kind": [
           "highway"
+        ]
+      }
+    },
+    {
+      "id": "rail",
+      "layer": "roads",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "kind": [
+          "rail"
+        ]
+      }
+    },
+    {
+      "id": "paths-halo",
+      "layer": "roads",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "kind": [
+          "path"
+        ]
+      }
+    },
+    {
+      "id": "paths",
+      "layer": "roads",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "kind": [
+          "path"
         ]
       }
     },
