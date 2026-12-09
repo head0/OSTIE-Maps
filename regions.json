@@ -16,6 +16,16 @@
       "polygon": [[5.85, 49.00], [6.55, 49.00], [6.55, 49.70], [5.85, 49.70], [5.85, 49.00]]
     },
     {
+      "id": "thionville-metz",
+      "name": "Thionville – Metz (BD TOPO)",
+      "maxzoom": 15,
+      "base": "bdtopo",
+      "bdtopo": "D057",
+      "osm": ["europe/france/lorraine"],
+      "elevation": "rgealti",
+      "polygon": [[6.00, 49.02], [6.45, 49.02], [6.45, 49.47], [6.00, 49.47], [6.00, 49.02]]
+    },
+    {
       "id": "provence",
       "name": "Provence (Gap – Arles – Marseille – Toulon)",
       "maxzoom": 15,

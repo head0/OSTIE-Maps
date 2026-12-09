@@ -1,0 +1,61 @@
+name: Build one region
+
+# Builds one region of regions.json whole (map, names, relief, contours) and checks it, without
+# publishing: to measure time and sizes and to look at the files (artifact) before a release.
+# Heavy: only on demand, or for a commit whose message holds [build-region].
+on:
+  workflow_dispatch:
+    inputs:
+      region:
+        description: Id of the region in regions.json
+        default: thionville-metz
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  region:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-region]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      REGION: ${{ inputs.region || 'thionville-metz' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pmtiles, GDAL and tippecanoe
+        run: |
+          sudo ./install_pmtiles.sh
+          sudo apt-get update
+          sudo apt-get install -y gdal-bin tippecanoe
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Install the Python tools
+        run: pip install -r requirements.txt mapbox-vector-tile
+
+      - name: Build
+        run: |
+          export REGIONS="$RUNNER_TEMP/one.json"
+          jq --arg id "$REGION" '{regions: [.regions[] | select(.id == $id)]}' regions.json > "$REGIONS"
+          time ./build.sh out https://example.org/maps
+          ls -l out | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Check
+        run: |
+          for f in out/*.pmtiles; do pmtiles verify "$f"; done
+          python3 check_schema.py "out/$REGION.pmtiles" --may-be-empty water-names,highways,places-country | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 check.py contours "out/$REGION.contours.pmtiles" 5 | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.REGION }}
+          path: |
+            out/${{ env.REGION }}*.pmtiles
+            out/${{ env.REGION }}.names
+            out/catalogue.json
