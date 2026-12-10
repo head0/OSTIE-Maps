@@ -49,6 +49,9 @@ jobs:
       - name: Install the Python tools
         run: pip install -r requirements.txt
 
+      - name: Unit tests
+        run: python3 -m unittest -v
+
       - name: The schema file matches the style
         run: python3 check_schema.py --check-schema schema.json
 

@@ -65,6 +65,8 @@ RGEALTI_BLOCK = 4000  # pixels a side; the service refuses more than 5010
 RGEALTI_NODATA = -99999
 NODATA = -32768
 EARTH = 6378137.0
+# Past the edge of the grid, the pixels over which the relief tiles go from the edge to one flat altitude.
+FLAT_AFTER = 16
 
 
 def run(*args, stdin=None):
@@ -209,6 +211,25 @@ def attribution_of(region):
     return SOURCES[name]["attribution"] + "; where it has no data: " + COPERNICUS["attribution"]
 
 
+def filled(meters):
+    """The altitudes cut from the grid, with something drawable where the grid has none."""
+    rows, columns = meters.shape
+    # Past the edge of the grid the tiles repeat its last altitude: a drop to 0 m there would be
+    # shaded like a cliff all round the region. Holes inside the grid are open sea: 0 m.
+    known = meters != NODATA
+    r, c = numpy.flatnonzero(known.any(axis=1)), numpy.flatnonzero(known.any(axis=0))
+    inside = meters[r[0] : r[-1] + 1, c[0] : c[-1] + 1]
+    margins = ((r[0], rows - r[-1] - 1), (c[0], columns - c[-1] - 1))
+    padded = numpy.pad(numpy.where(inside == NODATA, 0, inside), margins, mode="edge").astype(numpy.float64)
+    # Repeated row by row, an edge whose altitude varies is shaded as stripes far past the region:
+    # the padding fades from the edge to the grid's mean altitude, then stays flat (no shading).
+    i, j = numpy.ogrid[:rows, :columns]
+    out = numpy.maximum(numpy.maximum(r[0] - i, i - r[-1]), numpy.maximum(c[0] - j, j - c[-1]))
+    weight = numpy.clip((out - 1) / FLAT_AFTER, 0, 1)
+    flat = padded[r[0] : r[-1] + 1, c[0] : c[-1] + 1].mean()
+    return padded * (1 - weight) + flat * weight
+
+
 def relief_tiles(grid, wanted):
     """Altitudes of each wanted tile (z, x, y), cut from the grid: 256 × 256 metres as floats."""
     for z in sorted({t[0] for t in wanted}):
@@ -226,14 +247,7 @@ def relief_tiles(grid, wanted):
                 "-te", left, top - rows / 256 * size, left + columns / 256 * size, top, "-ts", columns, rows,
                 "-multi", "-wo", "NUM_THREADS=ALL_CPUS", grid, raw,
             )  # fmt: skip
-            meters = numpy.fromfile(raw, dtype="<f4").reshape(rows, columns)
-        # Past the edge of the grid the tiles repeat its last altitude: a drop to 0 m there would be
-        # shaded like a cliff all round the region. Holes inside the grid are open sea: 0 m.
-        known = meters != NODATA
-        r, c = numpy.flatnonzero(known.any(axis=1)), numpy.flatnonzero(known.any(axis=0))
-        inside = meters[r[0] : r[-1] + 1, c[0] : c[-1] + 1]
-        margins = ((r[0], rows - r[-1] - 1), (c[0], columns - c[-1] - 1))
-        meters = numpy.pad(numpy.where(inside == NODATA, 0, inside), margins, mode="edge")
+            meters = filled(numpy.fromfile(raw, dtype="<f4").reshape(rows, columns))
         for _, x, y in (t for t in wanted if t[0] == z):
             r, c = (y - min(ys)) * 256, (x - min(xs)) * 256
             yield (z, x, y), meters[r : r + 256, c : c + 256]
