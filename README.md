@@ -35,6 +35,8 @@ A region can name the source of its base map with `"base"`: `"osm"` (the default
 
 To add a region, add an entry to `regions.json`: an `id` (lowercase, dashes), a `name`, a `maxzoom` (15 = full detail) and a `polygon` of `[longitude, latitude]` points, closed (last point = first point), and `osm`, the [Geofabrik](https://download.geofabrik.de) extracts that cover it (their path without `-latest.osm.pbf`; names outside these extracts are not searchable). An optional `relief_maxzoom` sets the finest zoom of the relief file (12 by default, about 25 m per pixel; each step more is four times the size). Then run *Actions* → *Publish maps* → *Run workflow*.
 
+Step by step, for someone who is not a programmer (a copy of this repository with its own region, built with *Build one region*, then the map opened on the phone): the OSTIE guide, *Your own maps, step by step* ([English](https://github.com/head0/OSTIE/blob/main/docs/guide.md#your-own-maps-step-by-step), [français](https://github.com/head0/OSTIE/blob/main/docs/guide.fr.md#tes-propres-cartes-pas-à-pas)). It also covers QGIS, Mobile Atlas Creator and aerial photos.
+
 ## Relief and contours
 
 Without an `elevation` key a region is built as before: its relief file comes from the [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS and it has no contours file.
