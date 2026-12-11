@@ -7,6 +7,7 @@ import unittest
 from unittest import mock
 
 import numpy
+from shapely.geometry import LineString
 
 import contours
 import elevation
@@ -14,9 +15,10 @@ from elevation import NODATA
 
 SIZE = 200
 NEAR = 6  # pixels: more than twice the reach of the blur
+SAME_LINE = 1.0  # metres
 
 
-@unittest.skipUnless(shutil.which("gdal_contour") and shutil.which("gdal_translate"), "GDAL is not installed")
+@unittest.skipUnless(shutil.which("gdal_contour") and shutil.which("gdal_translate"), "GDAL is not installed")  # and shapely, with check.py
 class Holes(unittest.TestCase):
     def grid(self, meters, nodata=NODATA, place=None):
         """A folder and the GeoTIFF of the altitudes in it, as the build reads them."""
@@ -97,25 +99,38 @@ class Holes(unittest.TestCase):
         return near
 
     def differences(self, grid, folder, avoid=None):
-        """Lines that one pass over the whole grid gives and strips do not, and the other way round.
+        """(lines one pass gives, lines strips give, those of one pass with no match in the strips, and the reverse).
 
-        `avoid`: a function of a line's points; the lines it is true for are left out of both (see below).
+        Two lines match when they have the same elevation and are within SAME_LINE metres of each other all
+        along: GDAL 3.8 blurs a little differently (a few decimetres) according to the window it reads. A seam
+        that broke, shifted or doubled a line would show as a line with no match, or as another count.
+        `avoid`: a function of a line's points; the lines it is true for are left out of both.
         """
         def all_lines(rows):
             found = []
             for path in contours.contour_files(grid, folder, 1.0, 5, rows):
                 with open(path, encoding="utf-8") as f:
                     for line in f:
-                        points = json.loads(line)["geometry"]["coordinates"]
-                        ele = json.loads(line)["properties"]["ele"]
+                        feature = json.loads(line)
+                        points = feature["geometry"]["coordinates"]
                         if not (avoid and avoid(points)):
-                            found.append((ele, canonical(points)))
+                            found.append((feature["properties"]["ele"], LineString(points)))
             return found
+
+        def unmatched(lines, others):
+            free = [(e, g) for e, g in others]
+            lost = []
+            for e, g in lines:
+                near = next((i for i, (e2, g2) in enumerate(free) if e2 == e and g.hausdorff_distance(g2) <= SAME_LINE), None)
+                if near is None:
+                    lost.append((e, len(g.coords), tuple(g.coords)[:2]))
+                else:
+                    free.pop(near)
+            return lost[:4]
 
         once, in_strips = all_lines(10**9), all_lines(50)
         self.assertGreater(len(once), 40)
-        short = lambda lines, other: [(e, len(p), p[:2]) for e, p in lines if (e, p) not in set(other)][:4]  # noqa: E731
-        return len(once), len(in_strips), short(once, in_strips), short(in_strips, once)
+        return len(once), len(in_strips), unmatched(once, in_strips), unmatched(in_strips, once)
 
     def test_strips_give_the_lines_of_the_whole_grid(self):
         # Hills and a valley whose lines cross the seams between strips of 50 rows, rings that a seam cuts,
@@ -146,17 +161,6 @@ class Holes(unittest.TestCase):
         for _, text in found[:5]:
             lon, lat = json.loads(text)["geometry"]["coordinates"][0]
             self.assertTrue(5.9 < lon < 6.1 and 48.9 < lat < 49.1, (lon, lat))
-
-
-def canonical(points):
-    """A line the same whichever way it is written: its vertices rounded, a ring from its first vertex, one direction."""
-    points = [(round(x, 6), round(y, 6)) for x, y in points]
-    if points[0] != points[-1]:
-        return min(tuple(points), tuple(points[::-1]))
-    body = points[:-1]
-    rings = [body[i:] + body[:i] for i in range(len(body))]
-    rings += [r[::-1] for r in rings]
-    return min(tuple(r + [r[0]]) for r in rings)
 
 
 if __name__ == "__main__":
