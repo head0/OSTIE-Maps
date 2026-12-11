@@ -1,14 +1,18 @@
 name: Build one region
 
-# Builds one region of regions.json whole (map, names, relief, contours) and checks it, without
-# publishing: to measure time and sizes and to look at the files (artifact) before a release.
-# Heavy: only on demand, or for a commit whose message holds [build-region].
+# Builds one region whole (map, names, relief, contours) and checks it, without publishing: to
+# measure time, sizes, disk and memory and to look at the files (artifact) before a release.
+# The region comes from regions.json or, for a region being tried, from regions-trial.json, which
+# Publish maps never reads. Heavy: only on demand, or for a commit whose message holds [build-region].
 on:
   workflow_dispatch:
     inputs:
       region:
-        description: Id of the region in regions.json
+        description: Id of the region
         default: thionville-metz
+      file:
+        description: File that lists it (regions.json, or regions-trial.json for a region being tried)
+        default: regions.json
   push:
     branches-ignore: [main]
 
@@ -19,9 +23,11 @@ jobs:
   region:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[build-region]')
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # GitHub's limit for one job: a whole French region takes hours.
+    timeout-minutes: 360
     env:
       REGION: ${{ inputs.region || 'thionville-metz' }}
+      FILE: ${{ inputs.file || 'regions.json' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -39,23 +45,74 @@ jobs:
       - name: Install the Python tools
         run: pip install -r requirements.txt mapbox-vector-tile
 
-      - name: Build
+      - name: Build on the runner's large disk, watching disk and memory
         run: |
+          # The second disk of the runner (/mnt) is the larger one; "out" points to it.
+          sudo mkdir -p /mnt/out && sudo chown "$USER" /mnt/out && ln -s /mnt/out out
+          df -h / /mnt | tee -a "$GITHUB_STEP_SUMMARY"
+          # Every 20 s: time, disk used on /mnt and on / (MB), memory used (MB), and which step of build.sh runs.
+          (while true; do
+            step=$(pgrep -af 'planetiler|7z |elevation.py|contours.py|relief.py|names.py|pmtiles extract' \
+              | grep -o 'planetiler\|7z\|elevation.py\|contours.py\|relief.py\|names.py\|pmtiles extract' | sort -u | paste -sd+ - | tr ' ' '_')
+            echo "$(date +%s) $(df --output=used -BM /mnt | tail -1 | tr -d ' M') $(df --output=used -BM / | tail -1 | tr -d ' M') $(free -m | awk '/Mem:/ {print $3}') ${step:-other}"
+            sleep 20
+          done) > "$RUNNER_TEMP/usage.log" 2>&1 &
           export REGIONS="$RUNNER_TEMP/one.json"
-          jq --arg id "$REGION" '{regions: [.regions[] | select(.id == $id)]}' regions.json > "$REGIONS"
-          time ./build.sh out https://example.org/maps
-          ls -l out | tee -a "$GITHUB_STEP_SUMMARY"
+          jq --arg id "$REGION" '{regions: [.regions[] | select(.id == $id)]}' "$FILE" > "$REGIONS"
+          test "$(jq '.regions | length' "$REGIONS")" = 1
+          /usr/bin/time -v -o "$RUNNER_TEMP/time.log" ./build.sh out https://example.org/maps
+          ls -l out/ | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Check
+      - name: Figures
+        if: always()
         run: |
-          for f in out/*.pmtiles; do pmtiles verify "$f"; done
-          python3 check_schema.py "out/$REGION.pmtiles" --may-be-empty water-names,highways,highways-casing,places-country | tee -a "$GITHUB_STEP_SUMMARY"
-          python3 check.py contours "out/$REGION.contours.pmtiles" 5 | tee -a "$GITHUB_STEP_SUMMARY"
+          {
+            echo '## Figures'
+            echo '```'
+            grep -E 'Elapsed|Maximum resident' "$RUNNER_TEMP/time.log" || true
+            # Per step of build.sh: minutes it ran, peak disk on /mnt and on /, peak memory, in MB.
+            awk '{ if (!($5 in first)) { first[$5] = $1; order[++n] = $5 } last[$5] = $1
+                   if ($2 > d[$5]) d[$5] = $2; if ($3 > r[$5]) r[$5] = $3; if ($4 > m[$5]) m[$5] = $4
+                   if ($2 > D) D = $2; if ($3 > R) R = $3; if ($4 > M) M = $4 }
+                 END { printf "%-28s %8s %10s %8s %10s\n", "step", "minutes", "/mnt MB", "/ MB", "memory MB"
+                       for (i = 1; i <= n; i++) printf "%-28s %8.1f %10d %8d %10d\n", order[i], (last[order[i]] - first[order[i]]) / 60, d[order[i]], r[order[i]], m[order[i]]
+                       printf "%-28s %8s %10d %8d %10d\n", "peak", "", D, R, M }' "$RUNNER_TEMP/usage.log"
+            df -h / /mnt
+            echo '```'
+            # The largest tile of each file, and its size against GitHub's 2 GB per release file.
+            python3 - out/*.pmtiles <<'PYTHON'
+          import os, sys
+          from pmtiles.reader import MmapSource, all_tiles
+          for path in sys.argv[1:]:
+              with open(path, "rb") as f:
+                  count, largest, at = 0, 0, None
+                  for zxy, data in all_tiles(MmapSource(f)):
+                      count += 1
+                      if len(data) > largest:
+                          largest, at = len(data), zxy
+              size = os.path.getsize(path)
+              over = " (OVER GitHub's 2 GB per release file)" if size > 2e9 else ""
+              print(f"- {os.path.basename(path)}: {size / 1e6:.1f} MB, {count} tiles, largest {largest / 1e3:.0f} kB at {at}{over}")
+          PYTHON
+            ls -l out/*.names 2>/dev/null | awk '{ printf "- %s: %.1f MB\n", $9, $5 / 1e6 }'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          cp "$RUNNER_TEMP/usage.log" out/usage.log
 
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: ${{ env.REGION }}
+          retention-days: 14
           path: |
             out/${{ env.REGION }}*.pmtiles
             out/${{ env.REGION }}.names
             out/catalogue.json
+            out/usage.log
+
+      - name: Check
+        # Decodes every tile in Python: long on a whole region, so last, and capped.
+        timeout-minutes: 90
+        run: |
+          for f in out/*.pmtiles; do pmtiles verify "$f"; done
+          python3 check.py contours "out/$REGION.contours.pmtiles" 5 | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 check_schema.py "out/$REGION.pmtiles" --may-be-empty water-names,highways,highways-casing,places-country | tee -a "$GITHUB_STEP_SUMMARY"
