@@ -16,6 +16,7 @@ from elevation import NODATA
 SIZE = 200
 NEAR = 6  # pixels: more than twice the reach of the blur
 SAME_LINE = 1.0  # metres
+SMALL_RING = 250  # metres
 
 
 @unittest.skipUnless(shutil.which("gdal_contour") and shutil.which("gdal_translate"), "GDAL is not installed")  # and shapely, with check.py
@@ -104,6 +105,8 @@ class Holes(unittest.TestCase):
         Two lines match when they have the same elevation and are within SAME_LINE metres of each other all
         along: GDAL 3.8 blurs a little differently (a few decimetres) according to the window it reads. A seam
         that broke, shifted or doubled a line would show as a line with no match, or as another count.
+        A small ring (under SMALL_RING metres) that barely crosses a level can appear or not from one window
+        to the next with a blur that differs by decimetres: those are left out, with the lines near holes.
         `avoid`: a function of a line's points; the lines it is true for are left out of both.
         """
         def all_lines(rows):
@@ -113,7 +116,8 @@ class Holes(unittest.TestCase):
                     for line in f:
                         feature = json.loads(line)
                         points = feature["geometry"]["coordinates"]
-                        if not (avoid and avoid(points)):
+                        small_ring = points[0] == points[-1] and LineString(points).length < SMALL_RING
+                        if not (small_ring or (avoid and avoid(points))):
                             found.append((feature["properties"]["ele"], LineString(points)))
             return found
 
@@ -123,7 +127,7 @@ class Holes(unittest.TestCase):
             for e, g in lines:
                 near = next((i for i, (e2, g2) in enumerate(free) if e2 == e and g.hausdorff_distance(g2) <= SAME_LINE), None)
                 if near is None:
-                    lost.append((e, len(g.coords), round(g.length, 1), tuple(round(v, 1) for v in g.coords[0]), tuple(round(v, 1) for v in g.coords[-1])))
+                    lost.append((e, len(g.coords), round(g.length, 1), tuple(round(v, 1) for v in g.coords[0])))
                 else:
                     free.pop(near)
             return lost[:12]
