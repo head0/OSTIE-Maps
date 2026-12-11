@@ -114,7 +114,7 @@ class Holes(unittest.TestCase):
         self.differences(grid, folder, 50, 70)  # the seams are not in the same places
         # One pass only gives the same lines from GDAL 3.10: 3.8 draws other lines at the edge of the grid and
         # next to no data (the strips there give what 3.13 gives in one pass, measured on CI).
-        version = elevation.run("gdal_contour", "--version").split()[1].rstrip(",").split(".")
+        version = elevation.run("gdalinfo", "--version").split()[1].rstrip(",").split(".")
         if (int(version[0]), int(version[1])) >= (3, 10):
             self.differences(grid, folder, 50, 10**9)
 
