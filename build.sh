@@ -133,10 +133,13 @@ for i in $(seq 0 $((count - 1))); do
     --argjson bytes "$(stat -c %s "$OUT/$id.relief.pmtiles")" \
     --arg sha256 "$(sha256sum "$OUT/$id.relief.pmtiles" | cut -d' ' -f1)" \
     '{file: $file, url: $url, bytes: $bytes, sha256: $sha256}')
+  # "group", its place in the app's list of regions (countries or groups from the top), is copied as is.
   entry "$id" "$name" "$id.pmtiles" "$maxzoom" "$bbox" \
     | jq --argjson names "$names" --argjson relief "$relief" --argjson contours "$contours" \
+      --argjson group "$(jq -c '.group // null' <<< "$region")" \
       '(if $names then . + {names: $names} else . end) + {relief: $relief}
-        + (if $contours then {contours: $contours} else {} end)' >> "$OUT/regions.jsonl"
+        + (if $contours then {contours: $contours} else {} end)
+        + (if $group then {group: $group} else {} end)' >> "$OUT/regions.jsonl"
 done
 [ -n "${KEEP_INPUTS:-}" ] || rm -rf "$OUT/pbf"
 

@@ -23,17 +23,19 @@ Only the two most recently published releases are kept.
 
 ## Regions
 
-| Id | Area |
-| --- | --- |
-| `luxembourg` | Luxembourg and its immediate surroundings |
-| `metz-luxembourg` | A band from Metz to Luxembourg City |
-| `provence` | Gap, Arles, Marseille, Toulon |
-| `normandie` | Normandy, Cotentin included |
-| `thionville-metz` | Thionville to Metz, **trial map drawn from BD TOPO** (not OpenStreetMap), with RGE ALTI relief and contours |
+| Id | Group | Area |
+| --- | --- | --- |
+| `luxembourg` | `benelux` | Luxembourg and its immediate surroundings |
+| `metz-luxembourg` | `france` | A band from Metz to Luxembourg City |
+| `provence` | `france` | Gap, Arles, Marseille, Toulon |
+| `normandie` | `france` | Normandy, Cotentin included |
+| `thionville-metz` | `france` | Thionville to Metz, **trial map drawn from BD TOPO** (not OpenStreetMap), with RGE ALTI relief and contours |
+
+The app shows the regions as a tree (D-82 of OSTIE): countries or groups first, a press opens the next level. Each region says where it sits with `"group"`, the ids of the groups from the top: `["france"]`, `["benelux"]`, later `["benelux", "belgium"]` for a country cut further. The ids are lowercase with dashes; the app names in French and English the ones it knows (`france`, `benelux`, `belgium`, `netherlands`, `luxembourg`, `germany`, `switzerland`, `italy`, `spain`) and shows any other id as written. `build.sh` copies the key as is into `catalogue.json`; an older app ignores it and shows its flat list, so the catalogue stays version 1. `test_regions.py` checks that every region of `regions.json` has one.
 
 A region can name the source of its base map with `"base"`: `"osm"` (the default: OpenStreetMap, cut from the Protomaps daily build) or `"bdtopo"` (IGN BD TOPO, France only; give the département as IGN names it, for example `"bdtopo": "D057"`). Whatever the source, the file has the same layers, so the app draws it with the same style. `thionville-metz` is the first region that uses it (with `"elevation": "rgealti"`): the *Build one region* workflow builds any region of `regions.json` whole, on demand, and attaches the files without publishing them (D057 map 33 MB in about 1 min, RGE ALTI grid 2.5 min, contours 3.4 MB, relief 2.8 MB, 09/12/2026). Its rectangle (6.00 to 6.45 E, 49.02 to 49.47 N) is empty where it crosses into Germany and Luxembourg (north-east corner) and, along its west edge, where it reaches Meurthe-et-Moselle.
 
-To add a region, add an entry to `regions.json`: an `id` (lowercase, dashes), a `name`, a `maxzoom` (15 = full detail) and a `polygon` of `[longitude, latitude]` points, closed (last point = first point), and `osm`, the [Geofabrik](https://download.geofabrik.de) extracts that cover it (their path without `-latest.osm.pbf`; names outside these extracts are not searchable). An optional `relief_maxzoom` sets the finest zoom of the relief file (12 by default, about 25 m per pixel; each step more is four times the size). Then run *Actions* → *Publish maps* → *Run workflow*.
+To add a region, add an entry to `regions.json`: an `id` (lowercase, dashes), a `name`, its `group` (above), a `maxzoom` (15 = full detail) and a `polygon` of `[longitude, latitude]` points, closed (last point = first point), and `osm`, the [Geofabrik](https://download.geofabrik.de) extracts that cover it (their path without `-latest.osm.pbf`; names outside these extracts are not searchable). An optional `relief_maxzoom` sets the finest zoom of the relief file (12 by default, about 25 m per pixel; each step more is four times the size). Then run *Actions* → *Publish maps* → *Run workflow*.
 
 Step by step, for someone who is not a programmer (a copy of this repository with its own region, built with *Build one region*, then the map opened on the phone): the OSTIE guide, *Your own maps, step by step* ([English](https://github.com/head0/OSTIE/blob/main/docs/guide.md#your-own-maps-step-by-step), [français](https://github.com/head0/OSTIE/blob/main/docs/guide.fr.md#tes-propres-cartes-pas-à-pas)). It also covers QGIS, Mobile Atlas Creator and aerial photos.
 

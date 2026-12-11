@@ -75,8 +75,10 @@ jobs:
             (keys == ["attribution", "build", "format", "regions", "version", "world"])
             and .format == "ostie-map-catalogue" and .version == "1"
             and ([.regions[], .world] | all(
-              (keys - ["attribution", "contours", "names", "relief"]) == ["bbox", "bytes", "file", "id", "maxzoom", "name", "sha256", "url"]
+              (keys - ["attribution", "contours", "group", "names", "relief"]) == ["bbox", "bytes", "file", "id", "maxzoom", "name", "sha256", "url"]
               and (.bbox | length == 4) and (.sha256 | length == 64)))
+            and ([.regions[] | .group // empty] == [["france"]])
+            and ([.regions[] | select(.group) | .group[] | test("^[a-z0-9-]+$")] | all)
           ' out/catalogue.json
 
       - name: Each map holds what the style draws
