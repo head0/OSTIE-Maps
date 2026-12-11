@@ -35,12 +35,13 @@ class Diagnostic(test_contours.Holes):
             return out
         once, strips = lines(10**9), lines(50)
         text = [f"{name}: whole {len(once)} lines, strips {len(strips)}"]
-        for e, pts in sorted(once, key=lambda t: -len(t[1]))[:4]:
-            g = LineString(pts)
-            cands = sorted(((g.hausdorff_distance(LineString(p2)), e2, p2) for e2, p2 in strips if e2 == e), key=lambda t: t[0])[:1]
-            text.append(f" whole {e:g} m, {len(pts)} vertices, length {g.length:.0f}: first {pts[:2]} last {pts[-1:]}")
-            for d, e2, p2 in cands:
-                text.append(f"   nearest in strips: Hausdorff {d:.3f} m, {len(p2)} vertices, first {p2[:2]} last {p2[-1:]}")
+        for label, found in (("whole", once), ("strips", strips)):
+            ones = [(e, p) for e, p in found if e == 950]
+            text.append(f" {label}: {len(ones)} lines of 950 m: " + "; ".join(f"{len(p)} vertices {p[0]}..{p[-1]}" for e, p in ones))
+            for e, p in ones[:1]:
+                near = [(round(x, 2), round(y, 2)) for x, y in p if any(abs(y - s) < 6 for s in (250, 500, 750))]
+                text.append(f"   vertices near the seams: {near[:24]}")
+                text.append(f"   every 40th vertex: {[(round(x, 1), round(y, 1)) for x, y in p[::40]]}")
         return "\n".join(text)
 
     def test_report(self):
