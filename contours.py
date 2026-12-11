@@ -48,9 +48,12 @@ LOWEST_METERS = elevation.LOWEST_METERS
 # The grid is contoured in strips of this many rows, a few at a time, so that no process holds the whole
 # region; each strip also reads OVERLAP_ROWS more on both sides, more than the blur reaches (3 pixels).
 STRIP_ROWS = 5000
+# ... and never more than this many pixels: a strip takes about 20 bytes a pixel in gdal_contour (measured on
+# Luxembourg: 1.6 GB for 85 million pixels; Grand Est strips of 295 million pixels ran the runner out of memory).
+STRIP_PIXELS = 60_000_000
 OVERLAP_ROWS = 8
-# Memory a strip may take (a guess to be measured, for the number of strips run at once) and a ceiling.
-WORKER_GB = 3
+# Memory a strip of STRIP_PIXELS takes (for the number of strips run at once) and a ceiling.
+WORKER_GB = 1.5
 MAX_WORKERS = 8
 
 
@@ -93,7 +96,7 @@ def workers():
             free_gb = int(next(line for line in f if line.startswith("MemAvailable")).split()[1]) / 1e6
     except (OSError, StopIteration):
         free_gb = 8  # not Linux: a plain default
-    return max(1, min(os.cpu_count() or 1, MAX_WORKERS, int(free_gb // WORKER_GB)))
+    return max(1, min(os.cpu_count() or 1, MAX_WORKERS, int(free_gb / WORKER_GB)))
 
 
 def contour_strip(job):
@@ -148,7 +151,7 @@ def contour_files(grid, folder, stretch, interval, rows=None):
     width, height = info["size"]
     origin, pixel_y = info["geoTransform"][3], info["geoTransform"][5]
     vrt = blurred(grid, folder, info["geoTransform"][1] / stretch)
-    count = max(1, round(height / (rows or STRIP_ROWS)))
+    count = max(1, round(height / (rows or STRIP_ROWS)), 0 if rows else -(-width * height // STRIP_PIXELS))
     edges = [round(i * height / count) for i in range(count + 1)]  # rows, from the top
     # y where a strip ends and the next begins, ascending: the strip at the top is the last one.
     bounds = [origin + edges[i] * pixel_y for i in range(count - 1, 0, -1)]
