@@ -22,22 +22,25 @@ class Diagnostic(test_contours.Holes):
         return numpy.fromfile(out, dtype="<f4").reshape(height, width)
 
     def report(self, name, terrain):
+        import json
+        from shapely.geometry import LineString
         folder, grid = self.grid(terrain)
-        vrt = contours.blurred(grid, folder, 5.0)
-        whole = self.raw(folder, vrt, "whole.bil")
-        text = [f"{name}: blurred whole {whole.shape}, nodata cells {(whole == NODATA).sum()}"]
-        real = terrain != NODATA
-        for first, last in ((0, 58), (42, 108), (92, 158), (142, 200)):
-            window = self.raw(folder, vrt, f"w{first}.bil", "-srcwin", "0", str(first), str(SIZE), str(last - first))
-            part = whole[first:last]
-            both = (part != NODATA) & (window != NODATA)
-            diff = numpy.where(both, abs(part - window), 0)
-            by_row = diff.max(axis=1)
-            differs = (part != NODATA) != (window != NODATA)
-            text.append(
-                f" rows {first}-{last}: max diff {diff.max():.4f} m; rows with diff > 0.001: "
-                f"{[first + int(r) for r in numpy.flatnonzero(by_row > 0.001)][:14]}; nodata flags differ in {int(differs.sum())} cells"
-            )
+        def lines(rows):
+            out = []
+            for path in contours.contour_files(grid, folder, 1.0, 5, rows):
+                with open(path, encoding="utf-8") as f:
+                    for line in f:
+                        feature = json.loads(line)
+                        out.append((feature["properties"]["ele"], feature["geometry"]["coordinates"]))
+            return out
+        once, strips = lines(10**9), lines(50)
+        text = [f"{name}: whole {len(once)} lines, strips {len(strips)}"]
+        for e, pts in sorted(once, key=lambda t: -len(t[1]))[:4]:
+            g = LineString(pts)
+            cands = sorted(((g.hausdorff_distance(LineString(p2)), e2, p2) for e2, p2 in strips if e2 == e), key=lambda t: t[0])[:1]
+            text.append(f" whole {e:g} m, {len(pts)} vertices, length {g.length:.0f}: first {pts[:2]} last {pts[-1:]}")
+            for d, e2, p2 in cands:
+                text.append(f"   nearest in strips: Hausdorff {d:.3f} m, {len(p2)} vertices, first {p2[:2]} last {p2[-1:]}")
         return "\n".join(text)
 
     def test_report(self):
