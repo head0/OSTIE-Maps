@@ -99,7 +99,10 @@ class Holes(unittest.TestCase):
 
         once, in_strips = all_lines(10**9), all_lines(50)
         self.assertGreater(len(once), 40)
-        self.assertEqual(len(once), len(in_strips))
+        # What differs, if anything: the lines only one way gives.
+        only_once = [(e, len(p), p[:2]) for e, p in once if (e, p) not in in_strips][:4]
+        only_strips = [(e, len(p), p[:2]) for e, p in in_strips if (e, p) not in once][:4]
+        self.assertEqual((len(once), only_once, only_strips), (len(in_strips), [], []))
         self.assertEqual(once, in_strips)
 
     def test_a_grid_in_web_mercator_gives_lines_in_degrees_whole_or_in_strips(self):
