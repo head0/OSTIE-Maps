@@ -64,6 +64,9 @@ RGEALTI_WMS = (
 RGEALTI_BLOCK = 4000  # pixels a side; the service refuses more than 5010
 RGEALTI_NODATA = -99999
 NODATA = -32768
+# No land of the sources is lower than this: a lower value in the grid (like the -99999 of the RGE ALTI
+# service) is a hole that was not declared as one, and blurred into its neighbours it draws false lines.
+LOWEST_METERS = -500
 EARTH = 6378137.0
 # Past the edge of the grid, the pixels over which the relief tiles go from the edge to one flat altitude.
 FLAT_AFTER = 16
@@ -216,6 +219,7 @@ def filled(meters):
     rows, columns = meters.shape
     # Past the edge of the grid the tiles repeat its last altitude: a drop to 0 m there would be
     # shaded like a cliff all round the region. Holes inside the grid are open sea: 0 m.
+    meters = numpy.where(meters < LOWEST_METERS, NODATA, meters)
     known = meters != NODATA
     r, c = numpy.flatnonzero(known.any(axis=1)), numpy.flatnonzero(known.any(axis=0))
     inside = meters[r[0] : r[-1] + 1, c[0] : c[-1] + 1]

@@ -41,9 +41,7 @@ SMOOTH_METERS = 15
 SIMPLIFY_METERS = 1.5
 # A closed line shorter than this is a bump or a hole a few metres wide: noise at 1:25,000.
 MIN_LENGTH_METERS = 60
-# Where the grid has no data (past a border) the blur mixes -32768 into the heights: lines at -47800 m.
-# No land of the sources is lower than this, so such a line is the blur of a hole.
-LOWEST_METERS = -500
+LOWEST_METERS = elevation.LOWEST_METERS
 
 
 def blurred(grid, folder, pixel_meters):
@@ -56,8 +54,15 @@ def blurred(grid, folder, pixel_meters):
     elevation.run("gdal_translate", "-q", "-of", "VRT", os.path.abspath(grid), vrt)
     with open(vrt, encoding="utf-8") as f:
         text = f.read()
+    # Any value below the ground (like the -99999 of the RGE ALTI service) becomes the grid's no-data
+    # value, which the blur leaves out; without it the blur makes a slope down to that value and every
+    # level on the way is drawn as a line along the edge.
+    ground = (
+        f"<NODATA>{elevation.NODATA}</NODATA>"
+        f"<LUT>-1e9:{elevation.NODATA},{LOWEST_METERS - 0.01}:{elevation.NODATA},{LOWEST_METERS}:{LOWEST_METERS},1e9:1e9</LUT>"
+    )
     kernel = (
-        f'<Kernel normalized="1"><Size>{len(weights)}</Size>'
+        ground + f'<Kernel normalized="1"><Size>{len(weights)}</Size>'
         f'<Coefs>{" ".join(f"{w:.6f}" for w in weights)}</Coefs></Kernel>'
     )
     # The same weights along x then y (GDAL does this for a one-row kernel) make the round blur.

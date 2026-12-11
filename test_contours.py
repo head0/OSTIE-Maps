@@ -17,7 +17,7 @@ NEAR = 6  # pixels: more than twice the reach of the blur
 
 @unittest.skipUnless(shutil.which("gdal_contour") and shutil.which("gdal_translate"), "GDAL is not installed")
 class Holes(unittest.TestCase):
-    def lines(self, meters):
+    def lines(self, meters, nodata=NODATA):
         """(elevation, [(column, row) in pixels]) of every contour line of the grid, drawn as the build does."""
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder)
@@ -25,10 +25,10 @@ class Holes(unittest.TestCase):
         with open(os.path.join(folder, "g.hdr"), "w", encoding="ascii") as f:
             f.write(
                 f"NROWS {SIZE}\nNCOLS {SIZE}\nNBANDS 1\nNBITS 32\nPIXELTYPE FLOAT\nBYTEORDER I\nLAYOUT BIL\n"
-                f"ULXMAP 2.5\nULYMAP {SIZE * 5 - 2.5}\nXDIM 5\nYDIM 5\nNODATA {NODATA}\n"
+                f"ULXMAP 2.5\nULYMAP {SIZE * 5 - 2.5}\nXDIM 5\nYDIM 5\nNODATA {nodata}\n"
             )
         grid = os.path.join(folder, "g.tif")
-        elevation.run("gdal_translate", "-q", "-of", "GTiff", "-a_nodata", NODATA,
+        elevation.run("gdal_translate", "-q", "-of", "GTiff", "-a_nodata", nodata,
                       os.path.join(folder, "g.bil"), grid)  # fmt: skip
         raw = os.path.join(folder, "c.geojsons")
         elevation.run("gdal_contour", "-q", "-i", 5, "-a", "ele", "-f", "GeoJSONSeq",
@@ -59,6 +59,21 @@ class Holes(unittest.TestCase):
                 # Pixel units, the centre of a pixel at its column and row: the line follows the slope.
                 self.assertAlmostEqual(500 + 3 * x + 2 * y, ele, delta=6, msg=f"{ele} m at {x}, {y}")
 
+    def test_a_value_below_the_ground_that_is_not_declared_as_no_data_draws_no_line(self):
+        # The grid of Grand Est held lines at -47,800 m: values like -99999 (the no-data of the RGE ALTI service)
+        # that the grid does not declare, blurred into their neighbours. Nothing below the ground may be drawn.
+        y, x = numpy.mgrid[0:SIZE, 0:SIZE]
+        grid = 500 + 3 * x + 2 * y
+        real = numpy.ones(grid.shape, bool)
+        real[:, :60] = False
+        real[100:120, 120:140] = False
+        found = self.lines(numpy.where(real, grid, -99999))
+        self.assertTrue(found)
+        low, high = grid[real].min(), grid[real].max()
+        for ele, _ in found:
+            self.assertTrue(low <= ele <= high, f"a line of {ele} m, the ground goes from {low} to {high} m")
+
 
 if __name__ == "__main__":
     unittest.main()
+
