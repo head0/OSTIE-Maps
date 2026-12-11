@@ -124,6 +124,26 @@ def schema_of(style):
     }
 
 
+def check_night(style_path):
+    """The night colours (night.json, next to the style) cover every colour the style and the contours draw."""
+    folder = os.path.dirname(style_path)
+    with open(os.path.join(folder, "night.json"), encoding="utf-8") as handle:
+        night = json.load(handle)
+    layers = []
+    for name in ("style.json", "contours-layers.json"):
+        with open(os.path.join(folder, name), encoding="utf-8") as handle:
+            layers += json.load(handle)["layers"]
+    missing = [f"{layer['id']} {key}" for layer in layers
+               for key in layer.get("paint", {})
+               if key.endswith("-color") and key not in night.get(layer["id"], {})]
+    unknown = [key for key in night if not key.startswith("_") and key not in {layer["id"] for layer in layers}]
+    if missing or unknown:
+        print(f"night.json lacks {missing} and names layers the style does not have: {unknown}", file=sys.stderr)
+        return 1
+    print("night.json covers every colour of the style")
+    return 0
+
+
 def count(map_path, style):
     """Counts, over every tile of the file, the features each style layer would draw."""
     from pmtiles.reader import MmapSource, Reader, all_tiles
@@ -197,7 +217,7 @@ def main():
                       file=sys.stderr)
                 return 1
         print(f"{args.check_schema} matches the style")
-        return 0
+        return check_night(args.style)
     if not args.map:
         parser.error("a map file is needed")
 
