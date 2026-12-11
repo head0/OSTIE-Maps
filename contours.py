@@ -41,6 +41,7 @@ SMOOTH_METERS = 15
 SIMPLIFY_METERS = 1.5
 # A closed line shorter than this is a bump or a hole a few metres wide: noise at 1:25,000.
 MIN_LENGTH_METERS = 60
+LOWEST_METERS = elevation.LOWEST_METERS
 
 
 def blurred(grid, folder, pixel_meters):
@@ -53,8 +54,15 @@ def blurred(grid, folder, pixel_meters):
     elevation.run("gdal_translate", "-q", "-of", "VRT", os.path.abspath(grid), vrt)
     with open(vrt, encoding="utf-8") as f:
         text = f.read()
+    # Any value below the ground (like the -99999 of the RGE ALTI service) becomes the grid's no-data
+    # value, which the blur leaves out; without it the blur makes a slope down to that value and every
+    # level on the way is drawn as a line along the edge.
+    ground = (
+        # No <NODATA> element: with it, GDAL 3.8 leaves the declared holes as zeros in the blur.
+        f"<LUT>-1e9:{elevation.NODATA},{LOWEST_METERS - 0.01}:{elevation.NODATA},{LOWEST_METERS}:{LOWEST_METERS},1e9:1e9</LUT>"
+    )
     kernel = (
-        f'<Kernel normalized="1"><Size>{len(weights)}</Size>'
+        ground + f'<Kernel normalized="1"><Size>{len(weights)}</Size>'
         f'<Coefs>{" ".join(f"{w:.6f}" for w in weights)}</Coefs></Kernel>'
     )
     # The same weights along x then y (GDAL does this for a one-row kernel) make the round blur.
@@ -78,7 +86,7 @@ def lines(grid, folder, stretch, interval):
         ["ogr2ogr", "-f", "GeoJSONSeq", "/vsistdout/", raw, "-t_srs", "EPSG:4326",
          "-simplify", str(SIMPLIFY_METERS * stretch), "-lco", "COORDINATE_PRECISION=6",
          "-dialect", "SQLite", "-sql",
-         f"SELECT ele, geometry FROM contour WHERE ST_Length(geometry) >= {MIN_LENGTH_METERS * stretch}"],
+         f"SELECT ele, geometry FROM contour WHERE ele >= {LOWEST_METERS} AND ST_Length(geometry) >= {MIN_LENGTH_METERS * stretch}"],
         stdout=subprocess.PIPE, text=True,
     )  # fmt: skip
     for line in ogr.stdout:

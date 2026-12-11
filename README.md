@@ -1,17 +1,19 @@
 # OSTIE maps
 
-Ready-made offline maps for [OSTIE](https://github.com/head0/OSTIE), the open source tactical map app. The app offers them at first launch and downloads the one you choose; once on the phone, a map never expires and needs no network.
+Ready-made offline maps for [OSTIE](https://github.com/head0/OSTIE2), *Open Source Terrain & Information Engine*, the offline map app. The app offers them at first launch and downloads the one you choose; once on the phone, a map never expires and needs no network.
+
+What the maps aim for (D-79 and D-82 of OSTIE): you pick your region in a tree by country; six countries to start; the base map comes from IGN's BD TOPO in France and from OpenStreetMap elsewhere; contour lines every 5 m wherever the elevation data allows it.
 
 ## What is published
 
 Every month (and on demand), the *Publish maps* workflow builds:
 
 - one **region map** per entry of [`regions.json`](regions.json), with full detail (zoom 15);
-- one **names file** per region (`<id>.names`): its places, streets and house numbers, for the app's offline search ("marseille", "31 route de Peppange à Bettembourg"). Format: `docs/formats/names-file.md` in the OSTIE repository;
-- one **relief file** per region (`<id>.relief.pmtiles`): its elevation, about 25 m per pixel, for the hillshade, the altitude, the elevation profile and the line of sight. Format: `docs/formats/relief-file.md` in the OSTIE repository;
-- one **contours file** (`<id>.contours.pmtiles`) for each region that names its elevation source (see [Relief and contours](#relief-and-contours)): contour lines every 10 m (every 5 m in close view where the source allows it) as vector tiles. Format: `docs/formats/contours-file.md` in the OSTIE repository;
+- one **names file** per region (`<id>.names`): its places, streets and house numbers, for the app's offline search ("marseille", "31 route de Peppange à Bettembourg"). Format: `docs/formats/names-file.md` in the [OSTIE repository](https://github.com/head0/OSTIE2);
+- one **relief file** per region (`<id>.relief.pmtiles`): its elevation, about 25 m per pixel, for the hillshade, the altitude, the elevation profile and the line of sight. Format: `docs/formats/relief-file.md` in the [OSTIE repository](https://github.com/head0/OSTIE2);
+- one **contours file** (`<id>.contours.pmtiles`) for each region that names its elevation source (see [Relief and contours](#relief-and-contours)): contour lines every 10 m (every 5 m in close view where the source allows it) as vector tiles. Format: `docs/formats/contours-file.md` in the [OSTIE repository](https://github.com/head0/OSTIE2);
 - a **light world map** (zoom 5, about 15 MB);
-- **`catalogue.json`**, the list the app reads: name, file, download address, size, SHA-256 checksum, bounding box. Format: `docs/formats/map-catalogue.md` in the OSTIE repository.
+- **`catalogue.json`**, the list the app reads: name, file, download address, size, SHA-256 checksum, bounding box. Format: `docs/formats/map-catalogue.md` in the [OSTIE repository](https://github.com/head0/OSTIE2).
 
 They are attached to a GitHub release. The latest catalogue is always at:
 
@@ -35,9 +37,11 @@ The app shows the regions as a tree (D-82 of OSTIE): countries or groups first, 
 
 A region can name the source of its base map with `"base"`: `"osm"` (the default: OpenStreetMap, cut from the Protomaps daily build) or `"bdtopo"` (IGN BD TOPO, France only; give the département as IGN names it, for example `"bdtopo": "D057"`). Whatever the source, the file has the same layers, so the app draws it with the same style. `thionville-metz` is the first region that uses it (with `"elevation": "rgealti"`): the *Build one region* workflow builds any region of `regions.json` whole, on demand, and attaches the files without publishing them (D057 map 33 MB in about 1 min, RGE ALTI grid 2.5 min, contours 3.4 MB, relief 2.8 MB, 09/12/2026). Its rectangle (6.00 to 6.45 E, 49.02 to 49.47 N) is empty where it crosses into Germany and Luxembourg (north-east corner) and, along its west edge, where it reaches Meurthe-et-Moselle.
 
+**A whole French region.** IGN also publishes BD TOPO per administrative region: `"bdtopo": "R44"` takes the GeoPackage of Grand Est (all its départements in one file, 2.0 GB to download), so a region over several départements needs nothing more than its code (`R11` Île-de-France, `R24` Centre-Val de Loire, `R27` Bourgogne-Franche-Comté, `R28` Normandie, `R32` Hauts-de-France, `R44` Grand Est, `R52` Pays de la Loire, `R53` Bretagne, `R75` Nouvelle-Aquitaine, `R76` Occitanie, `R84` Auvergne-Rhône-Alpes, `R93` Provence-Alpes-Côte d'Azur, `R94` Corse). Its `polygon` is the region's own outline: `python3 outline.py 44` prints it from IGN's ADMIN EXPRESS (largest piece only, simplified to about 1 km, a few hundred points; islands apart from it are left out). A region being tried goes in [`regions-trial.json`](regions-trial.json), which only *Build one region* reads (input *file*): *Publish maps*, by hand or on the 2nd of each month, reads `regions.json` alone, so nothing in the trial file is published. `grand-est` is there.
+
 To add a region, add an entry to `regions.json`: an `id` (lowercase, dashes), a `name`, its `group` (above), a `maxzoom` (15 = full detail) and a `polygon` of `[longitude, latitude]` points, closed (last point = first point), and `osm`, the [Geofabrik](https://download.geofabrik.de) extracts that cover it (their path without `-latest.osm.pbf`; names outside these extracts are not searchable). An optional `relief_maxzoom` sets the finest zoom of the relief file (12 by default, about 25 m per pixel; each step more is four times the size). Then run *Actions* → *Publish maps* → *Run workflow*.
 
-Step by step, for someone who is not a programmer (a copy of this repository with its own region, built with *Build one region*, then the map opened on the phone): the OSTIE guide, *Your own maps, step by step* ([English](https://github.com/head0/OSTIE/blob/main/docs/guide.md#your-own-maps-step-by-step), [français](https://github.com/head0/OSTIE/blob/main/docs/guide.fr.md#tes-propres-cartes-pas-à-pas)). It also covers QGIS, Mobile Atlas Creator and aerial photos.
+Step by step, for someone who is not a programmer (a copy of this repository with its own region, built with *Build one region*, then the map opened on the phone): the OSTIE guide, *Your own maps, step by step* ([English](https://github.com/head0/OSTIE2/blob/main/docs/guide.md#your-own-maps-step-by-step), [français](https://github.com/head0/OSTIE2/blob/main/docs/guide.fr.md#tes-propres-cartes-pas-à-pas)). It also covers QGIS, Mobile Atlas Creator and aerial photos.
 
 ## Relief and contours
 
@@ -122,7 +126,7 @@ What is not guaranteed:
 
 ## One schema for every source
 
-The app has one map style. It reads a fixed list of tile layers and attribute values, written in [`schema.json`](schema.json) (described in `docs/formats/map-tiles.md` in the OSTIE repository): the Protomaps basemap layers, restricted to what the style uses. OpenStreetMap maps already have that shape. Any other source is converted into it:
+The app has one map style. It reads a fixed list of tile layers and attribute values, written in [`schema.json`](schema.json) (described in `docs/formats/map-tiles.md` in the [OSTIE repository](https://github.com/head0/OSTIE2)): the Protomaps basemap layers, restricted to what the style uses. OpenStreetMap maps already have that shape. Any other source is converted into it:
 
 | Source | `base` | Tool | Mapping |
 | --- | --- | --- | --- |
@@ -156,7 +160,7 @@ python3 viewer/serve.py out    # prints the address to open, one per map of the 
 
 Choose the map, and optionally the world map, the relief file (hillshade) and the contours file, in the form or in the address: `?map=luxembourg.pmtiles&relief=luxembourg.relief.pmtiles&contours=luxembourg.contours.pmtiles`. The viewer gives the contours file to the style as the source `contours` and draws it with the app's `contours-layers.json`, just above the hillshade.
 
-The style and fonts in `viewer/style` are a copy of the app's: after a change of style in the OSTIE repository, run `viewer/sync-style.sh PATH_TO_OSTIE`, then `python3 check_schema.py --print-schema > schema.json`.
+The style and fonts in `viewer/style` are a copy of the app's: after a change of style in the [OSTIE repository](https://github.com/head0/OSTIE2), run `viewer/sync-style.sh PATH_TO_OSTIE`, then `python3 check_schema.py --print-schema > schema.json`.
 
 `node viewer/screenshot.js out pictures luxembourg.pmtiles --view 12/49.61/6.13` saves pictures with a headless browser (needs Playwright) and fails if the map is blank or the page reports an error.
 

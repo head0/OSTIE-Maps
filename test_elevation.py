@@ -22,6 +22,12 @@ class Padding(unittest.TestCase):
         expected = numpy.where(self.inside == NODATA, 0, self.inside)
         numpy.testing.assert_array_equal(filled[40:60, 35:65], expected)
 
+    def test_a_value_below_the_ground_is_a_hole(self):
+        # The -99999 of the RGE ALTI service, if it reaches the grid undeclared, is open sea like a hole.
+        self.meters[50, 50] = -99999
+        filled = elevation.filled(self.meters)
+        self.assertEqual(filled[50, 50], 0)
+
     def test_padding_is_flat_away_from_the_edge(self):
         # Rows (or columns) that repeat a sloped edge are shaded as stripes: away from the edge, one altitude.
         filled = elevation.filled(self.meters)
