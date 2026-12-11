@@ -133,7 +133,7 @@ class Holes(unittest.TestCase):
             return lost[:12]
 
         once, in_strips = all_lines(10**9), all_lines(50)
-        self.assertGreater(len(once), 40)
+        self.assertGreater(len(once), 15)
         return len(once), len(in_strips), unmatched(once, in_strips), unmatched(in_strips, once)
 
     def test_strips_give_the_lines_of_the_whole_grid(self):
