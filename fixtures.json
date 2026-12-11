@@ -10,6 +10,7 @@
     {
       "id": "fixture-bdtopo",
       "name": "Fixture: Schengen from BD TOPO",
+      "group": ["france"],
       "maxzoom": 15,
       "base": "bdtopo",
       "bdtopo": "D057",
