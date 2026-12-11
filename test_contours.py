@@ -17,8 +17,8 @@ NEAR = 6  # pixels: more than twice the reach of the blur
 
 @unittest.skipUnless(shutil.which("gdal_contour") and shutil.which("gdal_translate"), "GDAL is not installed")
 class Holes(unittest.TestCase):
-    def lines(self, meters, nodata=NODATA):
-        """(elevation, [(column, row) in pixels]) of every contour line of the grid, drawn as the build does."""
+    def grid(self, meters, nodata=NODATA):
+        """A folder and the GeoTIFF of the altitudes in it, as the build reads them."""
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder)
         meters.astype(numpy.float32).tofile(os.path.join(folder, "g.bil"))
@@ -30,6 +30,11 @@ class Holes(unittest.TestCase):
         grid = os.path.join(folder, "g.tif")
         elevation.run("gdal_translate", "-q", "-of", "GTiff", "-a_nodata", nodata,
                       os.path.join(folder, "g.bil"), grid)  # fmt: skip
+        return folder, grid
+
+    def lines(self, meters, nodata=NODATA):
+        """(elevation, [(column, row) in pixels]) of every contour line of the grid, drawn as the build does."""
+        folder, grid = self.grid(meters, nodata)
         raw = os.path.join(folder, "c.geojsons")
         elevation.run("gdal_contour", "-q", "-i", 5, "-a", "ele", "-f", "GeoJSONSeq",
                       contours.blurred(grid, folder, 5.0), raw)  # fmt: skip
@@ -72,6 +77,40 @@ class Holes(unittest.TestCase):
         low, high = grid[real].min(), grid[real].max()
         for ele, _ in found:
             self.assertTrue(low <= ele <= high, f"a line of {ele} m, the ground goes from {low} to {high} m")
+
+    def test_strips_give_the_lines_of_the_whole_grid(self):
+        # Hills and a valley whose lines cross the seams between strips of 50 rows, rings that a seam cuts,
+        # a strip with no data and a hole: the lines are the same, one pass or four.
+        y, x = numpy.mgrid[0:SIZE, 0:SIZE]
+        terrain = 800 + 300 * numpy.sin(x / 23.0) * numpy.cos(y / 31.0) + 4 * x + 60 * numpy.sin((x + y) / 9.0)
+        terrain[:, :40] = NODATA
+        terrain[95:125, 120:150] = NODATA
+        folder, grid = self.grid(terrain)
+
+        def all_lines(rows):
+            found = []
+            for path in contours.contour_files(grid, folder, 1.0, 5, rows):
+                with open(path, encoding="utf-8") as f:
+                    for line in f:
+                        feature = json.loads(line)
+                        found.append((feature["properties"]["ele"], canonical(feature["geometry"]["coordinates"])))
+            return sorted(found)
+
+        once, in_strips = all_lines(10**9), all_lines(50)
+        self.assertGreater(len(once), 40)
+        self.assertEqual(len(once), len(in_strips))
+        self.assertEqual(once, in_strips)
+
+
+def canonical(points):
+    """A line the same whichever way it is written: its vertices rounded, a ring from its first vertex, one direction."""
+    points = [(round(x, 6), round(y, 6)) for x, y in points]
+    if points[0] != points[-1]:
+        return min(tuple(points), tuple(points[::-1]))
+    body = points[:-1]
+    rings = [body[i:] + body[:i] for i in range(len(body))]
+    rings += [r[::-1] for r in rings]
+    return min(tuple(r + [r[0]]) for r in rings)
 
 
 if __name__ == "__main__":

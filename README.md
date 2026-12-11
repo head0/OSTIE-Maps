@@ -49,6 +49,8 @@ Without an `elevation` key a region is built as before: its relief file comes fr
 
 With `"elevation": "<source>"` the region's elevation goes through one grid (`elevation.py`, GDAL): a GeoTIFF of altitudes in Web Mercator, 5 m per pixel at the finest. The relief file (`relief.py`, same format and zooms as before) and the contours file (`contours.py`, GDAL and tippecanoe) are both made from it, and the catalogue entry gets a `contours` key.
 
+**Time and memory of a large region.** The RGE ALTI blocks are fetched 3 at a time (`OSTIE_DOWNLOADS`, at most 4: a public server). The contour lines are drawn in strips of about 5,000 rows of the grid, as many at once as the cores and the free memory allow (`OSTIE_WORKERS`, at most 8; about 3 GB a strip is assumed), and the lines that cross a strip are put back together at their shared vertex (`strips.py`): the lines are the same as in one pass, which `test_contours.py` checks on a made-up grid with holes. A region of less than about 7,500 rows is one strip. The scripts print their steps with the time of day (`[10:41:38 +12.3 min] …`), and *Build one region* adds them to its figures.
+
 | `elevation` | Source | Where it is read | Grid |
 | --- | --- | --- | --- |
 | `lidar-lu` | Luxembourg LiDAR 2024 terrain model, 50 cm, CC0, [data.public.lu](https://data.public.lu/fr/datasets/lidar-2024-releve-3d-du-territoire-luxembourgeois/) | one cloud-optimised GeoTIFF of 40 GB on `download.data.public.lu`; GDAL reads only the part and the overview it needs | 5 m |
