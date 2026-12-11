@@ -185,7 +185,7 @@ def rgealti(bbox, folder):
             )
         return path
 
-    stamp(f"RGE ALTI: {len(blocks)} blocks of {RGEALTI_BLOCK} × {RGEALTI_BLOCK} pixels, {downloads()} at a time")
+    stamp(f"RGE ALTI: {len(blocks)} blocks of {RGEALTI_BLOCK} x {RGEALTI_BLOCK} pixels, {downloads()} at a time")
     with ThreadPoolExecutor(max_workers=downloads()) as pool:
         files = list(pool.map(fetch, blocks))  # in the order of the blocks, as the warp below takes them
     stamp(f"RGE ALTI: {len(files)} blocks downloaded")

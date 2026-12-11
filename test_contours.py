@@ -4,6 +4,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 import numpy
 
@@ -17,7 +18,7 @@ NEAR = 6  # pixels: more than twice the reach of the blur
 
 @unittest.skipUnless(shutil.which("gdal_contour") and shutil.which("gdal_translate"), "GDAL is not installed")
 class Holes(unittest.TestCase):
-    def grid(self, meters, nodata=NODATA):
+    def grid(self, meters, nodata=NODATA, place=None):
         """A folder and the GeoTIFF of the altitudes in it, as the build reads them."""
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder)
@@ -25,10 +26,10 @@ class Holes(unittest.TestCase):
         with open(os.path.join(folder, "g.hdr"), "w", encoding="ascii") as f:
             f.write(
                 f"NROWS {SIZE}\nNCOLS {SIZE}\nNBANDS 1\nNBITS 32\nPIXELTYPE FLOAT\nBYTEORDER I\nLAYOUT BIL\n"
-                f"ULXMAP 2.5\nULYMAP {SIZE * 5 - 2.5}\nXDIM 5\nYDIM 5\nNODATA {nodata}\n"
+                f"ULXMAP {place[0] if place else 2.5}\nULYMAP {place[1] if place else SIZE * 5 - 2.5}\nXDIM 5\nYDIM 5\nNODATA {nodata}\n"
             )
         grid = os.path.join(folder, "g.tif")
-        elevation.run("gdal_translate", "-q", "-of", "GTiff", "-a_nodata", nodata,
+        elevation.run("gdal_translate", "-q", "-of", "GTiff", "-a_nodata", nodata, *(["-a_srs", "EPSG:3857"] if place else []),
                       os.path.join(folder, "g.bil"), grid)  # fmt: skip
         return folder, grid
 
@@ -100,6 +101,22 @@ class Holes(unittest.TestCase):
         self.assertGreater(len(once), 40)
         self.assertEqual(len(once), len(in_strips))
         self.assertEqual(once, in_strips)
+
+    def test_a_grid_in_web_mercator_gives_lines_in_degrees_whole_or_in_strips(self):
+        # As in the build: the grid says it is EPSG:3857; the lines come out in longitude and latitude, where they are.
+        y, x = numpy.mgrid[0:SIZE, 0:SIZE]
+        terrain = 800 + 300 * numpy.sin(x / 23.0) * numpy.cos(y / 31.0) + 4 * x
+        folder, grid = self.grid(terrain, place=(667916.9, 6274861.0))  # 6.0° E, 49.0° N, about
+        results = []
+        for rows in (10**9, 50):
+            with mock.patch.object(contours, "STRIP_ROWS", rows):
+                found = list(contours.lines(grid, folder, 1.5, 5))
+            self.assertGreater(len(found), 20)
+            for _, text in found[:5]:
+                lon, lat = json.loads(text)["geometry"]["coordinates"][0]
+                self.assertTrue(5.9 < lon < 6.1 and 48.9 < lat < 49.1, (lon, lat))
+            results.append(len(found))
+        self.assertEqual(results[0], results[1])
 
 
 def canonical(points):

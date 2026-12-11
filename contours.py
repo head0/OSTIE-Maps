@@ -14,6 +14,7 @@ import gzip
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -102,6 +103,12 @@ def contour_strip(job):
     raw = os.path.join(folder, f"strip{k}.geojsons")
     whole = os.path.join(folder, f"whole{k:04d}.geojsons")
     elevation.run("gdal_translate", "-q", "-of", "VRT", "-srcwin", 0, first, width, last - first, vrt, window)
+    # GeoJSON text sequences are in degrees when the raster says what its coordinates are, and stay in
+    # metres when it does not: the window forgets its projection (ogr2ogr is told it below).
+    with open(window, encoding="utf-8") as f:
+        text = f.read()
+    with open(window, "w", encoding="utf-8") as f:
+        f.write(re.sub(r"<SRS[^>]*>.*?</SRS>", "", text, flags=re.S))
     elevation.run("gdal_contour", "-q", "-i", interval, "-a", "ele", "-f", "GeoJSONSeq", window, raw)
     cut, count = [], 0
     with open(raw, encoding="utf-8") as lines, open(whole, "w", encoding="utf-8") as out:
@@ -131,7 +138,7 @@ def strip_feature(ele, points):
     return {"type": "Feature", "properties": {"ele": ele}, "geometry": {"type": "LineString", "coordinates": points}}
 
 
-def contour_files(grid, folder, stretch, interval, rows=STRIP_ROWS):
+def contour_files(grid, folder, stretch, interval, rows=None):
     """GeoJSONSeq files, in Mercator metres, that together hold every contour line of the grid once.
 
     The grid is cut in strips of about `rows` rows, contoured a few at a time, and the lines that cross
@@ -141,7 +148,7 @@ def contour_files(grid, folder, stretch, interval, rows=STRIP_ROWS):
     width, height = info["size"]
     origin, pixel_y = info["geoTransform"][3], info["geoTransform"][5]
     vrt = blurred(grid, folder, info["geoTransform"][1] / stretch)
-    count = max(1, round(height / rows))
+    count = max(1, round(height / (rows or STRIP_ROWS)))
     edges = [round(i * height / count) for i in range(count + 1)]  # rows, from the top
     # y where a strip ends and the next begins, ascending: the strip at the top is the last one.
     bounds = [origin + edges[i] * pixel_y for i in range(count - 1, 0, -1)]
