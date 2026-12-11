@@ -177,28 +177,47 @@ def contour_files(grid, folder, stretch, interval, rows=None):
     return files
 
 
-def lines(grid, folder, stretch, interval):
-    """Contour lines as GeoJSON features, one by one, with the attributes of the format."""
-    for path in contour_files(grid, folder, stretch, interval):
-        if os.path.getsize(path) == 0:
-            continue
-        # The grid is in Mercator metres, `stretch` times longer than metres on the ground.
-        layer = os.path.splitext(os.path.basename(path))[0]
-        ogr = subprocess.Popen(
-            ["ogr2ogr", "-f", "GeoJSONSeq", "/vsistdout/", path, "-s_srs", "EPSG:3857", "-t_srs", "EPSG:4326",
-             "-simplify", str(SIMPLIFY_METERS * stretch), "-lco", "COORDINATE_PRECISION=6",
-             "-dialect", "SQLite", "-sql",
-             f"SELECT ele, geometry FROM {layer} WHERE ST_Length(geometry) >= {MIN_LENGTH_METERS * stretch}"],
-            stdout=subprocess.PIPE, text=True,
-        )  # fmt: skip
+def finish(job):
+    """One file of contour lines in Mercator metres -> a file of GeoJSON features in degrees: reprojected,
+    simplified, short lines dropped, the attributes of the format. Returns its path, or None if it is empty."""
+    path, stretch = job
+    if os.path.getsize(path) == 0:
+        os.remove(path)
+        return None
+    # The grid is in Mercator metres, `stretch` times longer than metres on the ground.
+    layer = os.path.splitext(os.path.basename(path))[0]
+    done = path + ".features"
+    ogr = subprocess.Popen(
+        ["ogr2ogr", "-f", "GeoJSONSeq", "/vsistdout/", path, "-s_srs", "EPSG:3857", "-t_srs", "EPSG:4326",
+         "-simplify", str(SIMPLIFY_METERS * stretch), "-lco", "COORDINATE_PRECISION=6",
+         "-dialect", "SQLite", "-sql",
+         f"SELECT ele, geometry FROM {layer} WHERE ST_Length(geometry) >= {MIN_LENGTH_METERS * stretch}"],
+        stdout=subprocess.PIPE, text=True,
+    )  # fmt: skip
+    with open(done, "w", encoding="utf-8") as out:
         for line in ogr.stdout:
             feature = json.loads(line.lstrip("\x1e"))
             ele = round(feature["properties"]["ele"])
             feature["properties"] = {"ele": ele, "index": ele % INDEX_EVERY == 0}
-            yield ele, json.dumps(feature, separators=(",", ":")) + "\n"
-        if ogr.wait() != 0:
-            raise SystemExit("ogr2ogr failed")
-        os.remove(path)
+            out.write(json.dumps(feature, separators=(",", ":")) + "\n")
+    if ogr.wait() != 0:
+        raise SystemExit("ogr2ogr failed")
+    os.remove(path)
+    return done
+
+
+def lines(grid, folder, stretch, interval):
+    """Contour lines as (elevation, GeoJSON feature text), one by one, with the attributes of the format."""
+    files = contour_files(grid, folder, stretch, interval)
+    # The files are finished a few at a time, as the strips were drawn: this is the longest step on a large region.
+    with ProcessPoolExecutor(max_workers=max(1, min(workers(), len(files)))) as pool:
+        for done in pool.map(finish, [(path, stretch) for path in files]):
+            if done is None:
+                continue
+            with open(done, encoding="utf-8") as f:
+                for line in f:
+                    yield int(line.rsplit('"ele":', 1)[1].split(",", 1)[0]), line
+            os.remove(done)
 
 
 def build(region, grid, out):
