@@ -58,6 +58,23 @@ class Strips(unittest.TestCase):
         ring = [(0, 12), (4, 12), (4, 16), (0, 16), (0, 12)]
         self.assertEqual(strips.runs(BOUNDS, 1, ring), [(ring, False, False)])
 
+    def test_a_shared_vertex_that_differs_in_its_last_bits_still_joins(self):
+        line = [(0.0, 5.0), (1.0, 9.0), (2.0, 13.0), (3.0, 17.0)]
+        pieces = []
+        for k in range(3):
+            for run, cut_start, cut_end in strips.runs(BOUNDS, k, line):
+                # The next strip computed the shared vertex a hair away.
+                run = [(x + 3e-10, y - 2e-10) if i == 0 and cut_start else (x, y) for i, (x, y) in enumerate(run)]
+                pieces.append((1, run, cut_start, cut_end))
+        got = strips.stitch(pieces)
+        self.assertEqual(len(got), 1)
+        self.assertEqual(strips.stitch.alone, 0)
+        self.assertEqual(len(got[0][1]), 4)
+
+    def test_a_run_with_no_other_half_is_counted(self):
+        strips.stitch([(1, [(0.0, 9.0), (1.0, 11.0)], False, True)])
+        self.assertEqual(strips.stitch.alone, 1)
+
     def test_the_segment_over_a_seam_belongs_to_one_strip(self):
         line = [(0, 9), (1, 11)]
         owners = [k for k in range(3) if strips.runs(BOUNDS, k, line)]

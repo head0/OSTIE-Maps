@@ -47,6 +47,11 @@ def runs(bounds, strip, points):
     return found
 
 
+# Two strips compute a shared vertex from the same values but from different origins: the last bits of
+# its coordinates can differ. Ends closer than this (in the units of the grid, metres) are the same vertex.
+SAME_VERTEX = 0.01
+
+
 def stitch(partial):
     """Joins the runs cut at a seam: [(ele, points, cut_start, cut_end)] to [(ele, points)].
 
@@ -54,36 +59,50 @@ def stitch(partial):
     with no partner is returned as it is, and counted in `stitch.alone`.
     """
     stitch.alone = 0
-    ends = {}
+    stitch.lonely = []
+    cells = {}  # (elevation, cell of 1 cm) -> [(run, end, point)]
     for index, (ele, points, cut_start, cut_end) in enumerate(partial):
-        if cut_start:
-            ends.setdefault((ele, points[0]), []).append((index, 0))
-        if cut_end:
-            ends.setdefault((ele, points[-1]), []).append((index, 1))
+        for end, cut in ((0, cut_start), (1, cut_end)):
+            if cut:
+                point = points[0 if end == 0 else -1]
+                cells.setdefault((ele, round(point[0] * 100), round(point[1] * 100)), []).append((index, end, point))
+
+    def partner(ele, point, mine):
+        cx, cy = round(point[0] * 100), round(point[1] * 100)
+        for dx in (0, -1, 1):
+            for dy in (0, -1, 1):
+                for index, end, other in cells.get((ele, cx + dx, cy + dy), ()):
+                    if (index, end) != mine and abs(other[0] - point[0]) < SAME_VERTEX and abs(other[1] - point[1]) < SAME_VERTEX:
+                        return index, end
+        return None
+
     used = set()
     joined = []
 
-    def follow(index, reverse):
+    def follow(start, reverse):
         """From a run, in one direction, on through every run it meets; returns the vertices."""
-        ele, points, cut_start, cut_end = partial[index]
+        ele, points, cut_start, cut_end = partial[start]
+        index = start
         used.add(index)
         points = list(reversed(points)) if reverse else list(points)
         cut = cut_start if reverse else cut_end
+        mine = (index, 0 if reverse else 1)
         while cut:
-            others = [e for e in ends[(ele, points[-1])] if e[0] != index or e[1] != (0 if reverse else 1)]
-            others = [e for e in others if e[0] not in used or e[0] == start]
-            if not others:
+            found = partner(ele, points[-1], mine)
+            if found is None:
                 if points[0] != points[-1]:
                     stitch.alone += 1
+                    stitch.lonely.append((ele, points[-1]))
                 break
-            index, end = others[0]
-            if index == start:
+            index, end = found
+            if index == start or index in used:
                 break
             used.add(index)
             _, more, cut_start, cut_end = partial[index]
             reverse = end == 1
             more = list(reversed(more)) if reverse else list(more)
             cut = cut_start if reverse else cut_end
+            mine = (index, 0 if reverse else 1)
             points += more[1:]
         return points
 
@@ -98,3 +117,4 @@ def stitch(partial):
 
 
 stitch.alone = 0
+stitch.lonely = []

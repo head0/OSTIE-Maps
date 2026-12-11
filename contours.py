@@ -169,7 +169,7 @@ def contour_files(grid, folder, stretch, interval, rows=None):
             for ele, points in strips.stitch(cut):
                 f.write(json.dumps(strip_feature(ele, points)) + "\n")
         if strips.stitch.alone:
-            raise SystemExit(f"{strips.stitch.alone} runs cut at a seam have no other half")
+            raise SystemExit(f"{strips.stitch.alone} runs cut at a seam have no other half, e.g. {strips.stitch.lonely[:3]}")
         files.append(joined)
     return files
 

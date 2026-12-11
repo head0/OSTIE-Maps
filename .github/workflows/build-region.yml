@@ -55,7 +55,7 @@ jobs:
           # (leaving out the grep of the same pipe, whose own arguments match the pattern).
           (while true; do
             step=$(pgrep -af 'planetiler|7z |elevation.py|contours.py|relief.py|names.py|pmtiles extract|gdalwarp|gdal_contour|ogr2ogr|tippecanoe' \
-              | grep -v '^[0-9]* grep ' | grep -o 'planetiler\|7z\|elevation.py\|contours.py\|relief.py\|names.py\|pmtiles extract\|gdalwarp\|gdal_contour\|ogr2ogr\|tippecanoe' | sort -u | paste -sd+ - | tr ' ' '_')
+              | grep -v '^[0-9]* grep ' | grep -o 'planetiler\|7z\|elevation.py\|contours.py\|relief.py\|names.py\|pmtiles extract\|gdalwarp\|gdal_contour\|ogr2ogr\|tippecanoe' | sort -u | paste -sd+ - | tr ' ' '_') || true # no process: grep fails, and the shell stops at a failure
             echo "$(date +%s) $(df --output=used -BM /mnt | tail -1 | tr -d ' M') $(df --output=used -BM / | tail -1 | tr -d ' M') $(free -m | awk '/Mem:/ {print $3}') ${step:-other}"
             sleep 20
           done) > "$RUNNER_TEMP/usage.log" 2>&1 &
