@@ -25,38 +25,48 @@ class Diagnostic(test_contours.Holes):
 
     def report(self, name, terrain, tol):
         folder, grid = self.grid(terrain)
-        real = terrain != NODATA
         once = self.lines_of(grid, folder, 10**9)
         text = [f"{name}: whole {len(once)} lines"]
-        for overlap in (8, 40):
-            with mock.patch.object(contours, "OVERLAP_ROWS", overlap):
-                strips = self.lines_of(grid, folder, 50)
-            free = list(strips)
-            lost = []
-            for e, g in once:
-                i = next((i for i, (e2, g2) in enumerate(free) if e2 == e and g.hausdorff_distance(g2) <= tol), None)
-                if i is None:
-                    lost.append((e, g))
+
+        def where(g):
+            rows = [(1000 - y) / 5 for _, y in g.coords]
+            cols = [x / 5 for x, _ in g.coords]
+            seam = min(abs(r - s) for r in rows for s in (50, 100, 150))
+            edge = min(min(rows), SIZE - max(rows), min(cols), SIZE - max(cols))
+            holes = [(c, r) for c in range(SIZE) for r in range(SIZE) if not (terrain[r, c] != NODATA)] if (terrain == NODATA).any() else []
+            hole = min((min(abs(c - hc), abs(r - hr)) for c, r in zip(cols, rows) for hc, hr in holes[::7]), default=999)
+            return seam, edge, hole
+
+        with mock.patch.object(contours, "OVERLAP_ROWS", 8):
+            strips = self.lines_of(grid, folder, 50)
+        free = list(strips)
+        lost, worst = [], 0.0
+        for e, g in once:
+            best = min(((g.hausdorff_distance(g2), i) for i, (e2, g2) in enumerate(free) if e2 == e), default=(None, None))
+            if best[0] is None or best[0] > tol:
+                lost.append((e, g))
+            else:
+                worst = max(worst, best[0])
+                free.pop(best[1])
+        text.append(f" strips {len(strips)}; matched within {tol} m: worst matched distance {worst:.3f} m; whole lines unmatched {len(lost)}; strip lines unmatched {len(free)}")
+        for tag, group in (("whole-only", lost), ("strips-only", free)):
+            far = collections_counter = {"near a seam": 0, "near the grid edge": 0, "near a hole": 0, "elsewhere": 0}
+            rest = []
+            for e, g in group:
+                seam, edge, hole = where(g)
+                if edge < 6:
+                    far["near the grid edge"] += 1
+                elif hole < 8:
+                    far["near a hole"] += 1
+                elif seam < 6:
+                    far["near a seam"] += 1
                 else:
-                    free.pop(i)
-            def where(g):
-                rows = [(1000 - y) / 5 for _, y in g.coords]
-                cols = [x / 5 for x, _ in g.coords]
-                seam = min(abs(r - s) for r in rows for s in (50, 100, 150))
-                edge = min(min(rows), SIZE - max(rows), min(cols), SIZE - max(cols))
-                hole = min(
-                    (abs(c - hc) + abs(r - hr) for c, r in zip(cols, rows) for hc, hr in ((40, 50), (135, 110))), default=0
-                )
-                return f"seam {seam:.0f}px edge {edge:.0f}px hole~{hole:.0f}px"
-            text.append(
-                f" overlap {overlap}, tolerance {tol} m: strips {len(strips)}; whole lines with no match {len(lost)}; strip lines unmatched {len(free)}"
-            )
-            for e, g in lost[:10]:
+                    far["elsewhere"] += 1
+                    rest.append((e, g, seam, edge, hole))
+            text.append(f"  {tag}: {far}")
+            for e, g, seam, edge, hole in rest[:6]:
                 ring = "ring" if g.coords[0] == g.coords[-1] else "open"
-                text.append(f"   whole-only {e:g} m {ring} {g.length:.0f} m, {where(g)}")
-            for e, g in free[:6]:
-                ring = "ring" if g.coords[0] == g.coords[-1] else "open"
-                text.append(f"   strips-only {e:g} m {ring} {g.length:.0f} m, {where(g)}")
+                text.append(f"    {e:g} m {ring} {g.length:.0f} m seam {seam:.0f}px edge {edge:.0f}px hole {hole:.0f}px")
         return "\n".join(text)
 
     def test_report(self):
@@ -65,7 +75,7 @@ class Diagnostic(test_contours.Holes):
         holes[:, :40] = NODATA
         holes[95:125, 120:150] = NODATA
         plain = 800 + 300 * numpy.sin(x / 23.0) * numpy.cos(y / 31.0) + 4 * x
-        out = [self.report("with holes", holes, 0.01), self.report("no holes", plain, 0.01)]
+        out = [self.report("with holes", holes, 1.0), self.report("no holes", plain, 1.0)]
         self.fail("\n" + "\n".join(out))
 
 
