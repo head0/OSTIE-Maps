@@ -58,7 +58,7 @@ def blurred(grid, folder, pixel_meters):
     # value, which the blur leaves out; without it the blur makes a slope down to that value and every
     # level on the way is drawn as a line along the edge.
     ground = (
-        f"<NODATA>{elevation.NODATA}</NODATA>"
+        # No <NODATA> element: with it, GDAL 3.8 leaves the declared holes as zeros in the blur.
         f"<LUT>-1e9:{elevation.NODATA},{LOWEST_METERS - 0.01}:{elevation.NODATA},{LOWEST_METERS}:{LOWEST_METERS},1e9:1e9</LUT>"
     )
     kernel = (
