@@ -103,7 +103,7 @@ for i in $(seq 0 $((count - 1))); do
     pbf=()
     for extract in $(jq -r '.osm[]' <<< "$region"); do
       file="$OUT/pbf/$(basename "$extract").osm.pbf"
-      [ -f "$file" ] || curl -sSfL --retry 8 --retry-delay 30 --retry-all-errors -o "$file" "https://download.geofabrik.de/${extract}-${GEOFABRIK_DATE:-latest}.osm.pbf"
+      [ -f "$file" ] || curl -sSfL --retry 20 --retry-delay 60 --retry-all-errors -o "$file" "https://download.geofabrik.de/${extract}-${GEOFABRIK_DATE:-latest}.osm.pbf"
       pbf+=("$file")
     done
     python3 "$(dirname "$0")/names.py" "$id" "$OUT/$id.names" "${pbf[@]}"
