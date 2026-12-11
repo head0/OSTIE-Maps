@@ -114,7 +114,7 @@ def mercator(lon, lat):
 
 
 def download(url, path):
-    for attempt in range(5):
+    for attempt in range(10):
         try:
             with urllib.request.urlopen(url, timeout=300) as response, open(path, "wb") as f:
                 while chunk := response.read(1 << 20):
@@ -123,9 +123,9 @@ def download(url, path):
         except urllib.error.HTTPError as error:
             if error.code in (403, 404):
                 return False
-            time.sleep(5 * (attempt + 1))
+            time.sleep(15 * (attempt + 1))
         except OSError:
-            time.sleep(5 * (attempt + 1))
+            time.sleep(15 * (attempt + 1))
     raise SystemExit(f"Could not download {url}")
 
 
