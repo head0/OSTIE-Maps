@@ -79,6 +79,23 @@ class Holes(unittest.TestCase):
         for ele, _ in found:
             self.assertTrue(low <= ele <= high, f"a line of {ele} m, the ground goes from {low} to {high} m")
 
+    @staticmethod
+    def near_the_edge_or_a_hole(real, x0, y0):
+        """A test of a line's points: is one of them within NEAR pixels of the grid's edge or of a hole?
+
+        (x0, y0): the map coordinates of the centre of the top left pixel; a pixel is 5 m.
+        """
+        def near(points):
+            for px, py in points:
+                c, r = round((px - x0) / 5), round((y0 - py) / 5)
+                if c < NEAR or r < NEAR or c >= real.shape[1] - NEAR or r >= real.shape[0] - NEAR:
+                    return True
+                if not real[r - NEAR : r + NEAR + 1, c - NEAR : c + NEAR + 1].all():
+                    return True
+            return False
+
+        return near
+
     def differences(self, grid, folder, avoid=None):
         """Lines that one pass over the whole grid gives and strips do not, and the other way round.
 
@@ -102,24 +119,17 @@ class Holes(unittest.TestCase):
 
     def test_strips_give_the_lines_of_the_whole_grid(self):
         # Hills and a valley whose lines cross the seams between strips of 50 rows, rings that a seam cuts,
-        # a strip with no data and a hole: the lines are the same, one pass or four. Next to the no data
-        # (within the reach of the blur) GDAL 3.8 gives other tiny lines when it reads the grid in other
-        # windows, which is the blur of GDAL and not the seams: those lines are left out.
+        # a strip with no data and a hole: the lines are the same, one pass or four. Next to the edge of the
+        # grid and to the no data (within the reach of the blur) GDAL 3.8 blurs a little differently when it
+        # reads the grid in other windows, which is GDAL's blur and not the seams: those lines are left out.
         y, x = numpy.mgrid[0:SIZE, 0:SIZE]
         terrain = 800 + 300 * numpy.sin(x / 23.0) * numpy.cos(y / 31.0) + 4 * x + 60 * numpy.sin((x + y) / 9.0)
         terrain[:, :40] = NODATA
         terrain[95:125, 120:150] = NODATA
         folder, grid = self.grid(terrain)
-        real = terrain != NODATA
+        near = self.near_the_edge_or_a_hole(terrain != NODATA, 0, SIZE * 5)
 
-        def near_the_holes(points):
-            for px, py in points:
-                c, r = round(px / 5), round(SIZE - py / 5)
-                if not real[max(r - NEAR, 0) : r + NEAR + 1, max(c - NEAR, 0) : c + NEAR + 1].all():
-                    return True
-            return False
-
-        n_once, n_strips, only_once, only_strips = self.differences(grid, folder, near_the_holes)
+        n_once, n_strips, only_once, only_strips = self.differences(grid, folder, near)
         self.assertEqual((n_once, only_once, only_strips), (n_strips, [], []))
 
     def test_a_grid_in_web_mercator_gives_lines_in_degrees_whole_or_in_strips(self):
@@ -127,17 +137,15 @@ class Holes(unittest.TestCase):
         y, x = numpy.mgrid[0:SIZE, 0:SIZE]
         terrain = 800 + 300 * numpy.sin(x / 23.0) * numpy.cos(y / 31.0) + 4 * x
         folder, grid = self.grid(terrain, place=(667916.9, 6274861.0))  # 6.0° E, 49.0° N, about
-        results = []
-        self.assertEqual(self.differences(grid, folder)[2:], ([], []))
-        for rows in (10**9, 50):
-            with mock.patch.object(contours, "STRIP_ROWS", rows):
-                found = list(contours.lines(grid, folder, 1.5, 5))
-            self.assertGreater(len(found), 20)
-            for _, text in found[:5]:
-                lon, lat = json.loads(text)["geometry"]["coordinates"][0]
-                self.assertTrue(5.9 < lon < 6.1 and 48.9 < lat < 49.1, (lon, lat))
-            results.append(len(found))
-        self.assertEqual(results[0], results[1])
+        near = self.near_the_edge_or_a_hole(numpy.ones(terrain.shape, bool), 667916.9, 6274861.0)
+        n_once, n_strips, only_once, only_strips = self.differences(grid, folder, near)
+        self.assertEqual((n_once, only_once, only_strips), (n_strips, [], []))
+        with mock.patch.object(contours, "STRIP_ROWS", 50):
+            found = list(contours.lines(grid, folder, 1.5, 5))
+        self.assertGreater(len(found), 20)
+        for _, text in found[:5]:
+            lon, lat = json.loads(text)["geometry"]["coordinates"][0]
+            self.assertTrue(5.9 < lon < 6.1 and 48.9 < lat < 49.1, (lon, lat))
 
 
 def canonical(points):
