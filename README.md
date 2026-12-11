@@ -158,9 +158,9 @@ python3 check_schema.py --check-schema schema.json  # schema.json still matches 
 python3 viewer/serve.py out    # prints the address to open, one per map of the folder
 ```
 
-Choose the map, and optionally the world map, the relief file (hillshade) and the contours file, in the form or in the address: `?map=luxembourg.pmtiles&relief=luxembourg.relief.pmtiles&contours=luxembourg.contours.pmtiles`. The viewer gives the contours file to the style as the source `contours` and draws it with the app's `contours-layers.json`, just above the hillshade.
+Choose the map, and optionally the world map, the relief file (hillshade) and the contours file, in the form or in the address: `?map=luxembourg.pmtiles&relief=luxembourg.relief.pmtiles&contours=luxembourg.contours.pmtiles`. Add `&theme=night` or `&theme=red` to see the night map or the red night map, as the phone draws them (`viewer/style/night.json`, checked by `check_schema.py --check-schema`). The viewer gives the contours file to the style as the source `contours` and draws it with the app's `contours-layers.json`, just above the hillshade.
 
-The style and fonts in `viewer/style` are a copy of the app's: after a change of style in the [OSTIE repository](https://github.com/head0/OSTIE2), run `viewer/sync-style.sh PATH_TO_OSTIE`, then `python3 check_schema.py --print-schema > schema.json`.
+The style and fonts in `viewer/style` are a copy of the app's: after a change of style in the [OSTIE repository](https://github.com/head0/OSTIE2), run `viewer/sync-style.sh PATH_TO_OSTIE` (it copies `night.json` too: the night colours of D-77), then `python3 check_schema.py --print-schema > schema.json`.
 
 `node viewer/screenshot.js out pictures luxembourg.pmtiles --view 12/49.61/6.13` saves pictures with a headless browser (needs Playwright) and fails if the map is blank or the page reports an error.
 

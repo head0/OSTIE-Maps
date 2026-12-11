@@ -26,7 +26,33 @@ const pmtilesAddress = (name) => 'pmtiles://' + fileAddress(name);
 // because the app copies every layer of style.json onto each map file. They go just above the
 // hillshade, under the region's water, roads and names (docs/formats/contours-file.md in OSTIE).
 const SHADE_BELOW = 'water';
-function compose(template, contourLayers, { world, map, relief, contours }) {
+// Night (D-77): `?theme=night` or `?theme=red` puts the colours of style/night.json over the day ones, as
+// MapNight.kt does in the app. Red night is the same colours turned into reds of the same lightness.
+const toRed = (value) => {
+  if (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)) {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16));
+    const red = Math.min(255, Math.floor(255 * ((0.3 * r + 0.59 * g + 0.11 * b) / 255) ** 0.75));
+    return `#${red.toString(16).padStart(2, '0')}0000`;
+  }
+  return Array.isArray(value) ? value.map(toRed) : value;
+};
+function recolour(layers, night, theme) {
+  for (const layer of layers) {
+    const paint = layer.paint;
+    if (!paint) continue;
+    Object.assign(paint, night[layer.id] || {});
+    if (theme === 'red') for (const key of Object.keys(paint)) if (key.endsWith('-color')) paint[key] = toRed(paint[key]);
+  }
+}
+
+function compose(template, contourLayers, { world, map, relief, contours }, night, theme) {
+  template = structuredClone(template);
+  contourLayers = structuredClone(contourLayers);
+  if (night && theme) {
+    recolour(template.layers, night, theme);
+    recolour(contourLayers, night, theme);
+  }
+  const hill = night && theme ? night._hillshade : null;
   const style = structuredClone(template);
   const sources = {};
   const layers = template.layers.filter((layer) => !layer.source);
@@ -40,9 +66,9 @@ function compose(template, contourLayers, { world, map, relief, contours }) {
         layers.push({
           id: 'relief-hillshade', type: 'hillshade', source: 'relief',
           paint: {
-            'hillshade-exaggeration': 0.35,
-            'hillshade-shadow-color': '#473B24',
-            'hillshade-highlight-color': '#FFFFFF',
+            'hillshade-exaggeration': hill ? hill.exaggeration : 0.35,
+            'hillshade-shadow-color': hill ? (theme === 'red' ? toRed(hill.shadow) : hill.shadow) : '#473B24',
+            'hillshade-highlight-color': hill ? (theme === 'red' ? toRed(hill.highlight) : hill.highlight) : '#FFFFFF',
           },
         });
       }
@@ -81,9 +107,11 @@ async function show() {
 
   const template = await fetch('style/style.json').then((r) => r.json());
   const contourLayers = (await fetch('style/contours-layers.json').then((r) => r.json())).layers;
+  const theme = ['night', 'red'].includes(params.get('theme')) ? params.get('theme') : null;
+  const night = theme ? await fetch('style/night.json').then((r) => r.json()) : null;
   const map = new maplibregl.Map({
     container: 'map',
-    style: compose(template, contourLayers, chosen),
+    style: compose(template, contourLayers, chosen, night, theme),
     bounds: [header.minLon, header.minLat, header.maxLon, header.maxLat],
     hash: true,
     // Read by the screenshot script.
