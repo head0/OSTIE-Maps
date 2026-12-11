@@ -123,10 +123,10 @@ class Holes(unittest.TestCase):
             for e, g in lines:
                 near = next((i for i, (e2, g2) in enumerate(free) if e2 == e and g.hausdorff_distance(g2) <= SAME_LINE), None)
                 if near is None:
-                    lost.append((e, len(g.coords), tuple(g.coords)[:2]))
+                    lost.append((e, len(g.coords), round(g.length, 1), tuple(round(v, 1) for v in g.coords[0]), tuple(round(v, 1) for v in g.coords[-1])))
                 else:
                     free.pop(near)
-            return lost[:4]
+            return lost[:12]
 
         once, in_strips = all_lines(10**9), all_lines(50)
         self.assertGreater(len(once), 40)
@@ -145,6 +145,7 @@ class Holes(unittest.TestCase):
         near = self.near_the_edge_or_a_hole(terrain != NODATA, 0, SIZE * 5)
 
         n_once, n_strips, only_once, only_strips = self.differences(grid, folder, near)
+        self.maxDiff = None
         self.assertEqual((n_once, only_once, only_strips), (n_strips, [], []))
 
     def test_a_grid_in_web_mercator_gives_lines_in_degrees_whole_or_in_strips(self):
@@ -154,6 +155,7 @@ class Holes(unittest.TestCase):
         folder, grid = self.grid(terrain, place=(667916.9, 6274861.0))  # 6.0° E, 49.0° N, about
         near = self.near_the_edge_or_a_hole(numpy.ones(terrain.shape, bool), 667916.9, 6274861.0)
         n_once, n_strips, only_once, only_strips = self.differences(grid, folder, near)
+        self.maxDiff = None
         self.assertEqual((n_once, only_once, only_strips), (n_strips, [], []))
         with mock.patch.object(contours, "STRIP_ROWS", 50):
             found = list(contours.lines(grid, folder, 1.5, 5))
