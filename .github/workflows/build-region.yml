@@ -50,10 +50,11 @@ jobs:
           # The second disk of the runner (/mnt) is the larger one; "out" points to it.
           sudo mkdir -p /mnt/out && sudo chown "$USER" /mnt/out && ln -s /mnt/out out
           df -h / /mnt | tee -a "$GITHUB_STEP_SUMMARY"
-          # Every 20 s: time, disk used on /mnt and on / (MB), memory used (MB), and which step of build.sh runs.
+          # Every 20 s: time, disk used on /mnt and on / (MB), memory used (MB), and which step of build.sh runs
+          # (leaving out the grep of the same pipe, whose own arguments match the pattern).
           (while true; do
             step=$(pgrep -af 'planetiler|7z |elevation.py|contours.py|relief.py|names.py|pmtiles extract' \
-              | grep -o 'planetiler\|7z\|elevation.py\|contours.py\|relief.py\|names.py\|pmtiles extract' | sort -u | paste -sd+ - | tr ' ' '_')
+              | grep -v '^[0-9]* grep ' | grep -o 'planetiler\|7z\|elevation.py\|contours.py\|relief.py\|names.py\|pmtiles extract' | sort -u | paste -sd+ - | tr ' ' '_')
             echo "$(date +%s) $(df --output=used -BM /mnt | tail -1 | tr -d ' M') $(df --output=used -BM / | tail -1 | tr -d ' M') $(free -m | awk '/Mem:/ {print $3}') ${step:-other}"
             sleep 20
           done) > "$RUNNER_TEMP/usage.log" 2>&1 &

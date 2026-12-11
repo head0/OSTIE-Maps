@@ -41,6 +41,9 @@ SMOOTH_METERS = 15
 SIMPLIFY_METERS = 1.5
 # A closed line shorter than this is a bump or a hole a few metres wide: noise at 1:25,000.
 MIN_LENGTH_METERS = 60
+# Where the grid has no data (past a border) the blur mixes -32768 into the heights: lines at -47800 m.
+# No land of the sources is lower than this, so such a line is the blur of a hole.
+LOWEST_METERS = -500
 
 
 def blurred(grid, folder, pixel_meters):
@@ -78,7 +81,7 @@ def lines(grid, folder, stretch, interval):
         ["ogr2ogr", "-f", "GeoJSONSeq", "/vsistdout/", raw, "-t_srs", "EPSG:4326",
          "-simplify", str(SIMPLIFY_METERS * stretch), "-lco", "COORDINATE_PRECISION=6",
          "-dialect", "SQLite", "-sql",
-         f"SELECT ele, geometry FROM contour WHERE ST_Length(geometry) >= {MIN_LENGTH_METERS * stretch}"],
+         f"SELECT ele, geometry FROM contour WHERE ele >= {LOWEST_METERS} AND ST_Length(geometry) >= {MIN_LENGTH_METERS * stretch}"],
         stdout=subprocess.PIPE, text=True,
     )  # fmt: skip
     for line in ogr.stdout:

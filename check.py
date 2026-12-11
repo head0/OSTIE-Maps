@@ -64,8 +64,13 @@ def contour_tiles(path):
         reader = Reader(MmapSource(f))
         header = reader.header()
         metadata = reader.metadata()
-        tiles = {zxy: mapbox_vector_tile.decode(gzip.decompress(data)) for zxy, data in all_tiles(reader.get_bytes)}
+        # Kept compressed and decoded one at a time: a whole region decoded at once fills the runner's memory.
+        tiles = dict(all_tiles(reader.get_bytes))
     return header, metadata, tiles
+
+
+def decoded(data):
+    return mapbox_vector_tile.decode(gzip.decompress(data))
 
 
 def enclosing(tiles, lon, lat, zoom, reach_meters=1500):
@@ -78,10 +83,10 @@ def enclosing(tiles, lon, lat, zoom, reach_meters=1500):
     per_meter = 2**zoom / (2 * math.pi * 6378137 * math.cos(math.radians(lat)))
     reach = reach_meters * per_meter
     nearby = []
-    for (z, tx, ty), tile in tiles.items():
+    for (z, tx, ty), data in tiles.items():
         if z != zoom or abs(tx + 0.5 - x) > reach + 1 or abs(ty + 0.5 - y) > reach + 1:
             continue
-        layer = tile.get("contours", {"features": [], "extent": 4096})
+        layer = decoded(data).get("contours", {"features": [], "extent": 4096})
         for feature in layer["features"]:
             geometry = shape(feature["geometry"])
             for part in geometry.geoms if geometry.geom_type == "MultiLineString" else [geometry]:
@@ -115,13 +120,15 @@ def contours(path, interval, place=None):
     count = 0
     elevations = set()
     zooms_between = set()  # the zooms that hold a line between two multiples of INTERVAL
-    for (z, x, y), tile in tiles.items():
+    for (z, x, y), data in tiles.items():
+        tile = decoded(data)
         assert set(tile) <= {"contours"}, f"unexpected layers in {z}/{x}/{y}: {set(tile)}"
         for feature in tile.get("contours", {"features": []})["features"]:
             properties = feature["properties"]
             ele, index = properties["ele"], properties["index"]
             assert set(properties) == {"ele", "index"}, properties
             assert isinstance(ele, int) and ele % interval == 0, f"ele {ele!r} in {z}/{x}/{y}"
+            assert ele >= -500, f"ele {ele} in {z}/{x}/{y}: the blur of a hole in the grid"
             if ele % INTERVAL:
                 zooms_between.add(z)
             assert index is (ele % INDEX_EVERY == 0), f"index {index!r} for ele {ele} in {z}/{x}/{y}"
@@ -132,9 +139,7 @@ def contours(path, interval, place=None):
     assert count > 0, "no contour at all"
     expected = {header["max_zoom"]} if interval < INTERVAL else set()
     assert zooms_between == expected, f"lines every {interval} m at zooms {sorted(zooms_between)}, not {sorted(expected)}"
-    with open(path, "rb") as f:
-        reader = Reader(MmapSource(f))
-        largest = max(len(data) for _, data in all_tiles(reader.get_bytes))
+    largest = max(len(data) for data in tiles.values())
     print(
         f"{path}: {len(tiles)} tiles, {count} lines in tiles, ele {min(elevations)} to {max(elevations)} m, "
         f"all multiples of {interval}, version {version}, index every {INDEX_EVERY}; largest tile {largest / 1000:.0f} kB"
