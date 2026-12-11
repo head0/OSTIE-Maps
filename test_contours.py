@@ -16,7 +16,6 @@ from elevation import NODATA
 SIZE = 200
 NEAR = 6  # pixels: more than twice the reach of the blur
 SAME_LINE = 1.0  # metres
-SMALL_RING = 250  # metres
 
 
 @unittest.skipUnless(shutil.which("gdal_contour") and shutil.which("gdal_translate"), "GDAL is not installed")  # and shapely, with check.py
@@ -82,47 +81,21 @@ class Holes(unittest.TestCase):
         for ele, _ in found:
             self.assertTrue(low <= ele <= high, f"a line of {ele} m, the ground goes from {low} to {high} m")
 
-    @staticmethod
-    def near_the_edge_or_a_hole(real, x0, y0):
-        """A test of a line's points: is one of them within NEAR pixels of the grid's edge or of a hole?
-
-        (x0, y0): the map coordinates of the centre of the top left pixel; a pixel is 5 m.
-        """
-        def near(points):
-            for px, py in points:
-                c, r = round((px - x0) / 5), round((y0 - py) / 5)
-                if c < NEAR or r < NEAR or c >= real.shape[1] - NEAR or r >= real.shape[0] - NEAR:
-                    return True
-                if not real[r - NEAR : r + NEAR + 1, c - NEAR : c + NEAR + 1].all():
-                    return True
-            return False
-
-        return near
-
-    def differences(self, grid, folder, avoid=None):
-        """(lines one pass gives, lines strips give, those of one pass with no match in the strips, and the reverse).
-
-        Two lines match when they have the same elevation and are within SAME_LINE metres of each other all
-        along: GDAL 3.8 blurs a little differently (a few decimetres) according to the window it reads. A seam
-        that broke, shifted or doubled a line would show as a line with no match, or as another count.
-        A small ring (under SMALL_RING metres) that barely crosses a level can appear or not from one window
-        to the next with a blur that differs by decimetres: those are left out, with the lines near holes.
-        `avoid`: a function of a line's points; the lines it is true for are left out of both.
-        """
+    def differences(self, grid, folder, rows_a, rows_b):
+        """Lines made with strips of rows_a rows and with strips of rows_b rows (10**9 = one pass): (counts, lines of
+        one with no match in the other, and the reverse). Two lines match when they have the same elevation and are
+        within SAME_LINE metres of each other all along. A seam that broke, shifted or doubled a line would show."""
         def all_lines(rows):
             found = []
             for path in contours.contour_files(grid, folder, 1.0, 5, rows):
                 with open(path, encoding="utf-8") as f:
                     for line in f:
                         feature = json.loads(line)
-                        points = feature["geometry"]["coordinates"]
-                        small_ring = points[0] == points[-1] and LineString(points).length < SMALL_RING
-                        if not (small_ring or (avoid and avoid(points))):
-                            found.append((feature["properties"]["ele"], LineString(points)))
+                        found.append((feature["properties"]["ele"], LineString(feature["geometry"]["coordinates"])))
             return found
 
         def unmatched(lines, others):
-            free = [(e, g) for e, g in others]
+            free = list(others)
             lost = []
             for e, g in lines:
                 near = next((i for i, (e2, g2) in enumerate(free) if e2 == e and g.hausdorff_distance(g2) <= SAME_LINE), None)
@@ -132,35 +105,35 @@ class Holes(unittest.TestCase):
                     free.pop(near)
             return lost[:12]
 
-        once, in_strips = all_lines(10**9), all_lines(50)
-        self.assertGreater(len(once), 15)
-        return len(once), len(in_strips), unmatched(once, in_strips), unmatched(in_strips, once)
+        first, second = all_lines(rows_a), all_lines(rows_b)
+        self.assertGreater(len(first), 40)
+        self.maxDiff = None
+        self.assertEqual((len(first), unmatched(first, second), unmatched(second, first)), (len(second), [], []))
+
+    def same_lines(self, grid, folder):
+        self.differences(grid, folder, 50, 70)  # the seams are not in the same places
+        # One pass only gives the same lines from GDAL 3.10: 3.8 draws other lines at the edge of the grid and
+        # next to no data (the strips there give what 3.13 gives in one pass, measured on CI).
+        version = elevation.run("gdal_contour", "--version").split()[1].rstrip(",").split(".")
+        if (int(version[0]), int(version[1])) >= (3, 10):
+            self.differences(grid, folder, 50, 10**9)
 
     def test_strips_give_the_lines_of_the_whole_grid(self):
         # Hills and a valley whose lines cross the seams between strips of 50 rows, rings that a seam cuts,
-        # a strip with no data and a hole: the lines are the same, one pass or four. Next to the edge of the
-        # grid and to the no data (within the reach of the blur) GDAL 3.8 blurs a little differently when it
-        # reads the grid in other windows, which is GDAL's blur and not the seams: those lines are left out.
+        # a strip with no data and a hole: the lines are the same wherever the seams are.
         y, x = numpy.mgrid[0:SIZE, 0:SIZE]
         terrain = 800 + 300 * numpy.sin(x / 23.0) * numpy.cos(y / 31.0) + 4 * x + 60 * numpy.sin((x + y) / 9.0)
         terrain[:, :40] = NODATA
         terrain[95:125, 120:150] = NODATA
         folder, grid = self.grid(terrain)
-        near = self.near_the_edge_or_a_hole(terrain != NODATA, 0, SIZE * 5)
-
-        n_once, n_strips, only_once, only_strips = self.differences(grid, folder, near)
-        self.maxDiff = None
-        self.assertEqual((n_once, only_once, only_strips), (n_strips, [], []))
+        self.same_lines(grid, folder)
 
     def test_a_grid_in_web_mercator_gives_lines_in_degrees_whole_or_in_strips(self):
         # As in the build: the grid says it is EPSG:3857; the lines come out in longitude and latitude, where they are.
         y, x = numpy.mgrid[0:SIZE, 0:SIZE]
         terrain = 800 + 300 * numpy.sin(x / 23.0) * numpy.cos(y / 31.0) + 4 * x
         folder, grid = self.grid(terrain, place=(667916.9, 6274861.0))  # 6.0° E, 49.0° N, about
-        near = self.near_the_edge_or_a_hole(numpy.ones(terrain.shape, bool), 667916.9, 6274861.0)
-        n_once, n_strips, only_once, only_strips = self.differences(grid, folder, near)
-        self.maxDiff = None
-        self.assertEqual((n_once, only_once, only_strips), (n_strips, [], []))
+        self.same_lines(grid, folder)
         with mock.patch.object(contours, "STRIP_ROWS", 50):
             found = list(contours.lines(grid, folder, 1.5, 5))
         self.assertGreater(len(found), 20)
