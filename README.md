@@ -4,6 +4,49 @@ Ready-made offline maps for [OSTIE](https://github.com/head0/OSTIE2), *Open Sour
 
 What the maps aim for (D-79 and D-82 of OSTIE): you pick your region in a tree by country; six countries to start; the base map comes from IGN's BD TOPO in France and from OpenStreetMap elsewhere; contour lines every 5 m wherever the elevation data allows it.
 
+## What the maps look like
+
+Captures of the OSTIE app on an Android emulator, with the Thionville – Metz map (BD TOPO, relief and contours). The same place by day, at night and in red night: the night colours are part of the map style, not a dark film over the day map.
+
+| Day | Night | Red night |
+| --- | --- | --- |
+| <img src="screenshots/map-day.jpg" alt="The map by day: forest, paths, contour lines, villages" width="300"> | <img src="screenshots/map-night.jpg" alt="The same place at night: dark ground, light lines and names" width="300"> | <img src="screenshots/map-red-night.jpg" alt="The same place in red night: reds only" width="300"> |
+| Forest, paths and contour lines. | The same place at night: dark ground, light lines and names. | The same place in red night: reds only, for eyes used to the dark. |
+
+| Close view | Zoomed out |
+| --- | --- |
+| <img src="screenshots/map-close-day.jpg" alt="Close view: paths as black dashes, brown contour lines, hillshade" width="450"> | <img src="screenshots/map-wide-day.jpg" alt="Zoomed-out view of the Thionville to Metz region" width="450"> |
+| Close view: paths as dashes, contour lines (a line every 5 m where the elevation source allows it), hillshade. | Zoomed out: the Thionville – Metz region, from Thionville to Metz. |
+
+## What is there, what is coming
+
+**Today** (as the app's list shows it, a tree by country):
+
+- **France:** Metz – Luxembourg (a band between the two cities), Provence, Normandie, Thionville – Metz (a trial map drawn from BD TOPO).
+- **Benelux:** Luxembourg.
+
+**Coming, in this order** (planned: no dates, nothing is published without the project lead's go):
+
+1. Luxembourg is the first region tried at each change of the build method.
+2. France by its 13 regions, drawn from IGN's BD TOPO with contours every 5 m: Provence-Alpes-Côte d'Azur, Grand Est, the north (Hauts-de-France, Normandie, Île-de-France), the Alps (Auvergne-Rhône-Alpes), then Nouvelle-Aquitaine and the rest.
+3. Belgium.
+4. The German Länder along the border: North Rhine-Westphalia, Rhineland-Palatinate, Saarland, Baden-Württemberg.
+5. Then the Netherlands, Switzerland, Spain, the rest of Germany and Italy, in whatever order is practical.
+
+**Where each country's data comes from** (base map, then elevation and contour interval; the study is ADR 0007 in the OSTIE repository):
+
+- **France:** IGN BD TOPO; IGN RGE ALTI; contours every 5 m.
+- **Luxembourg:** OpenStreetMap; national LiDAR; every 5 m.
+- **Belgium:** OpenStreetMap; Wallonia MNT 2021-2022 (CC BY 4.0), Flanders and Brussels DHMV II (credit Flanders); every 5 m.
+- **Germany:** OpenStreetMap; the DGM1 of each Land (1 m, three open licences); every 5 m.
+- **Netherlands:** OpenStreetMap; AHN (CC0, nothing asked); every 5 m, few lines on flat land.
+- **Switzerland:** OpenStreetMap; swissALTI3D (credit swisstopo); every 5 m.
+- **Spain:** OpenStreetMap; MDT02 of IGN-CNIG (CC BY 4.0); every 5 m.
+- **Italy:** OpenStreetMap; regional LiDAR where a region has it, TINITALY (10 m, CC BY 4.0) elsewhere; every 5 m or every 10 m.
+- Wherever OpenStreetMap is the base map the credit is "© OpenStreetMap contributors, ODbL".
+
+**What a region weighs.** One whole French region, Grand Est, measured: map 696 MB, relief 177 MB, contours 410 MB, names 29 MB, about 1.3 GB in all. That is the order of size for a large region; smaller regions weigh much less.
+
 ## What is published
 
 Every month (and on demand), the *Publish maps* workflow builds:
