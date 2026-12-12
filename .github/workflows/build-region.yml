@@ -56,9 +56,11 @@ jobs:
           (while true; do
             step=$(pgrep -af 'planetiler|7z |elevation.py|contours.py|relief.py|names.py|pmtiles extract|gdalwarp|gdal_contour|ogr2ogr|tippecanoe' \
               | grep -v '^[0-9]* grep ' | grep -o 'planetiler\|7z\|elevation.py\|contours.py\|relief.py\|names.py\|pmtiles extract\|gdalwarp\|gdal_contour\|ogr2ogr\|tippecanoe' | sort -u | paste -sd+ - | tr ' ' '_') || true # no process: grep fails, and the shell stops at a failure
-            echo "$(date +%s) $(df --output=used -BM /mnt | tail -1 | tr -d ' M') $(df --output=used -BM / | tail -1 | tr -d ' M') $(free -m | awk '/Mem:/ {print $3}') ${step:-other}"
+            echo "$(date +%s) $(df --output=used -BM /mnt | tail -1 | tr -d ' M') $(df --output=used -BM / | tail -1 | tr -d ' M') $(free -m | awk '/Mem:/ {print $3}') ${step:-other}" >> "$RUNNER_TEMP/usage.log"
+            # Also in the log of the step, with the biggest processes (MB): if the runner dies, this is what is left.
+            echo "usage $(date +%H:%M:%S) $(tail -1 "$RUNNER_TEMP/usage.log" | cut -d' ' -f2-) | $(ps -eo rss,comm --sort=-rss | awk 'NR>1 && NR<=5 {printf "%s %d MB; ", $2, $1/1024}')"
             sleep 20
-          done) > "$RUNNER_TEMP/usage.log" 2>&1 &
+          done) 2>&1 &
           export REGIONS="$RUNNER_TEMP/one.json"
           jq --arg id "$REGION" '{regions: [.regions[] | select(.id == $id)]}' "$FILE" > "$REGIONS"
           test "$(jq '.regions | length' "$REGIONS")" = 1
