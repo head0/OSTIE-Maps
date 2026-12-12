@@ -1,6 +1,7 @@
 """Contours of a grid with holes (no data), through GDAL: skipped where GDAL is not installed."""
 import json
 import os
+import pickle
 import shutil
 import tempfile
 import unittest
@@ -127,6 +128,36 @@ class Holes(unittest.TestCase):
         terrain[95:125, 120:150] = NODATA
         folder, grid = self.grid(terrain)
         self.same_lines(grid, folder)
+
+    def test_what_the_strips_hand_back_does_not_hold_the_lines(self):
+        # On Grand Est the parent held the points of every run cut at a seam: 22 to 25 GB, whatever the number of
+        # workers. The strips must write those runs to disk and hand back only where they are and where they end.
+        y, x = numpy.mgrid[0:SIZE, 0:SIZE]
+        terrain = 800 + 4 * x + 20 * numpy.sin(y / 17.0)  # lines running across every seam
+        folder, grid = self.grid(terrain)
+        handed = []
+
+        class InProcess:
+            def __init__(self, max_workers):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+            def map(self, function, jobs):
+                for result in map(function, jobs):
+                    handed.append(len(pickle.dumps(result)))
+                    yield result
+
+        with mock.patch.object(contours, "ProcessPoolExecutor", InProcess):
+            files = contours.contour_files(grid, folder, 1.0, 5, 40)
+        written = sum(os.path.getsize(path) for path in files)
+        self.assertGreater(written, 100_000)
+        # Lines that travel with their points are about half the size of the lines written; their whereabouts are a tenth.
+        self.assertLess(sum(handed), written / 4, f"{sum(handed)} bytes handed back for {written} bytes of lines")
 
     def test_a_grid_in_web_mercator_gives_lines_in_degrees_whole_or_in_strips(self):
         # As in the build: the grid says it is EPSG:3857; the lines come out in longitude and latitude, where they are.

@@ -58,13 +58,24 @@ def stitch(partial):
     A run's cut end is the same vertex as one cut end of another run of the same elevation. A run left
     with no partner is returned as it is, and counted in `stitch.alone`.
     """
+    refs = [(ele, points[0], points[-1], cut_start, cut_end, points) for ele, points, cut_start, cut_end in partial]
+    return list(stitch_refs(refs, lambda points: points))
+
+
+def stitch_refs(partial, load):
+    """Like `stitch`, for runs that are not in memory: [(ele, first vertex, last vertex, cut_start, cut_end, ref)].
+
+    Only the two ends of a run are kept here; `load(ref)` gives its vertices when the run is joined,
+    and the lines come out one at a time. What is held at once is the ends of every run cut at a seam
+    and the vertices of the one line being joined, not the vertices of all the runs.
+    """
     stitch.alone = 0
     stitch.lonely = []
     cells = {}  # (elevation, cell of 1 cm) -> [(run, end, point)]
-    for index, (ele, points, cut_start, cut_end) in enumerate(partial):
+    for index, (ele, first, last, cut_start, cut_end, _) in enumerate(partial):
         for end, cut in ((0, cut_start), (1, cut_end)):
             if cut:
-                point = points[0 if end == 0 else -1]
+                point = first if end == 0 else last
                 cells.setdefault((ele, round(point[0] * 100), round(point[1] * 100)), []).append((index, end, point))
 
     def partner(ele, point, mine):
@@ -77,14 +88,13 @@ def stitch(partial):
         return None
 
     used = set()
-    joined = []
 
     def follow(start, reverse):
         """From a run, in one direction, on through every run it meets; returns the vertices."""
-        ele, points, cut_start, cut_end = partial[start]
+        ele, _, _, cut_start, cut_end, ref = partial[start]
         index = start
         used.add(index)
-        points = list(reversed(points)) if reverse else list(points)
+        points = list(reversed(load(ref))) if reverse else list(load(ref))
         cut = cut_start if reverse else cut_end
         mine = (index, 0 if reverse else 1)
         while cut:
@@ -98,22 +108,21 @@ def stitch(partial):
             if index == start or index in used:
                 break
             used.add(index)
-            _, more, cut_start, cut_end = partial[index]
+            _, _, _, cut_start, cut_end, ref = partial[index]
             reverse = end == 1
-            more = list(reversed(more)) if reverse else list(more)
+            more = list(reversed(load(ref))) if reverse else list(load(ref))
             cut = cut_start if reverse else cut_end
             mine = (index, 0 if reverse else 1)
             points += more[1:]
         return points
 
     # Open lines first, from an end that is not cut; what is left are rings.
-    for start, (ele, points, cut_start, cut_end) in enumerate(partial):
+    for start, (ele, _, _, cut_start, cut_end, _) in enumerate(partial):
         if start not in used and not (cut_start and cut_end):
-            joined.append((ele, follow(start, reverse=cut_start)))
-    for start, (ele, points, cut_start, cut_end) in enumerate(partial):
+            yield ele, follow(start, reverse=cut_start)
+    for start, (ele, _, _, _, _, _) in enumerate(partial):
         if start not in used:
-            joined.append((ele, follow(start, reverse=False)))
-    return joined
+            yield ele, follow(start, reverse=False)
 
 
 stitch.alone = 0
