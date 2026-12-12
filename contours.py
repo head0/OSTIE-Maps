@@ -100,11 +100,15 @@ def workers():
 
 
 def contour_strip(job):
-    """Contours one strip; returns its whole lines (a file, as written by GDAL) and the runs cut at a seam."""
+    """Contours one strip; returns its whole lines (a file, as written by GDAL), where the runs cut at a seam are
+    (in another file: [(elevation, first vertex, last vertex, cut at the start, cut at the end, offset in it)])
+    and how many whole lines there are. The vertices of the cut runs never travel back to the parent: on Grand Est
+    they were 22 to 25 GB of Python tuples."""
     k, strip, bounds, vrt, first, last, width, interval, folder = job
     window = os.path.join(folder, f"strip{k}.vrt")
     raw = os.path.join(folder, f"strip{k}.geojsons")
     whole = os.path.join(folder, f"whole{k:04d}.geojsons")
+    seam = os.path.join(folder, f"cut{k:04d}.jsonl")
     elevation.run("gdal_translate", "-q", "-of", "VRT", "-srcwin", 0, first, width, last - first, vrt, window)
     # GeoJSON text sequences are in degrees when the raster says what its coordinates are, and stay in
     # metres when it does not: the window forgets its projection (ogr2ogr is told it below).
@@ -114,7 +118,7 @@ def contour_strip(job):
         f.write(re.sub(r"<SRS[^>]*>.*?</SRS>", "", text, flags=re.S))
     elevation.run("gdal_contour", "-q", "-i", interval, "-a", "ele", "-f", "GeoJSONSeq", window, raw)
     cut, count = [], 0
-    with open(raw, encoding="utf-8") as lines, open(whole, "w", encoding="utf-8") as out:
+    with open(raw, encoding="utf-8") as lines, open(whole, "w", encoding="utf-8") as out, open(seam, "wb") as runs_out:
         for line in lines:
             feature = json.loads(line.lstrip("\x1e"))
             ele = feature["properties"]["ele"]
@@ -128,13 +132,14 @@ def contour_strip(job):
             elif strips.owner(bounds, low) <= strip <= strips.owner(bounds, high):
                 for run, cut_start, cut_end in strips.runs(bounds, strip, points):
                     if cut_start or cut_end:
-                        cut.append((ele, run, cut_start, cut_end))
+                        cut.append((ele, run[0], run[-1], cut_start, cut_end, runs_out.tell()))
+                        runs_out.write(json.dumps(run).encode("ascii") + b"\n")
                     else:
                         out.write(json.dumps(strip_feature(ele, run)) + "\n")
                         count += 1
     os.remove(raw)
     os.remove(window)
-    return whole, cut, count
+    return whole, seam, cut, count
 
 
 def strip_feature(ele, points):
@@ -163,17 +168,29 @@ def contour_files(grid, folder, stretch, interval, rows=None):
     elevation.stamp(f"contours: {count} strips of about {height // count} rows, {at_once} at a time")
     with ProcessPoolExecutor(max_workers=at_once) as pool:
         done = list(pool.map(contour_strip, jobs))
-    elevation.stamp(f"contours: {sum(n for _, _, n in done)} whole lines, {sum(len(c) for _, c, _ in done)} runs to join")
-    files = [whole for whole, _, _ in done]
-    cut = [run for _, runs, _ in done for run in runs]
+    elevation.stamp(f"contours: {sum(n for *_, n in done)} whole lines, {sum(len(c) for _, _, c, _ in done)} runs to join")
+    files = [whole for whole, *_ in done]
+    cut = [(ele, first, last, cut_start, cut_end, (k, offset))
+           for k, (_, _, runs, _) in enumerate(done) for ele, first, last, cut_start, cut_end, offset in runs]
     if cut:
         joined = os.path.join(folder, "joined.geojsons")
-        with open(joined, "w", encoding="utf-8") as f:
-            for ele, points in strips.stitch(cut):
-                f.write(json.dumps(strip_feature(ele, points)) + "\n")
+        seams = [open(seam, "rb") for _, seam, _, _ in done]  # one run is read when its line is joined
+        try:
+            def load(ref):
+                seams[ref[0]].seek(ref[1])
+                return [tuple(p) for p in json.loads(seams[ref[0]].readline())]
+
+            with open(joined, "w", encoding="utf-8") as f:
+                for ele, points in strips.stitch_refs(cut, load):
+                    f.write(json.dumps(strip_feature(ele, points)) + "\n")
+        finally:
+            for f in seams:
+                f.close()
         if strips.stitch.alone:
             raise SystemExit(f"{strips.stitch.alone} runs cut at a seam have no other half, e.g. {strips.stitch.lonely[:3]}")
         files.append(joined)
+    for _, seam, _, _ in done:
+        os.remove(seam)
     return files
 
 
