@@ -2,10 +2,9 @@ name: Publish maps
 
 # Builds every region of regions.json and the light world map, then publishes them with
 # catalogue.json as a GitHub release. The OSTIE app reads the latest catalogue (D-23).
+# By hand only: maps are built on the workshop PC and sent with send.py (D-85).
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "17 3 2 * *" # the 2nd of each month, 03:17 UTC
 
 permissions:
   contents: write
@@ -16,6 +15,17 @@ jobs:
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+
+      # This run builds regions.json alone: it would drop the regions send.py published from the
+      # catalogue, and its cleanup would delete releases their files are in.
+      - name: Refuse to run over maps sent from the workshop
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          title=$(gh release view --json name --jq .name)
+          case "$title" in "Maps from the workshop"*)
+            echo "::error::The published maps come from the workshop ($title): send.py publishes them now." && exit 1 ;;
+          esac
 
       - name: Install pmtiles
         run: sudo ./install_pmtiles.sh
