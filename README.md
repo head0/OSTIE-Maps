@@ -20,10 +20,21 @@ Captures of the OSTIE app on an Android emulator, with the Thionville – Metz m
 
 ## What is there, what is coming
 
-**Today** (as the app's list shows it, a tree by country):
+<!-- downloads: written by send.py, do not edit by hand -->
+**What the phone can download today** (catalogue of 5 regions):
 
-- **France:** Metz – Luxembourg (a band between the two cities), Provence, Normandie, Thionville – Metz (a trial map drawn from BD TOPO).
-- **Benelux:** Luxembourg.
+| Region | In the app's tree | To download | Published |
+| --- | --- | --- | --- |
+| Luxembourg | (top of the list) | 177 MB | 2026-12-10 |
+| Metz – Luxembourg | (top of the list) | 86 MB | 2026-12-10 |
+| Normandie (Cotentin included) | (top of the list) | 512 MB | 2026-12-10 |
+| Provence (Gap – Arles – Marseille – Toulon) | (top of the list) | 244 MB | 2026-12-10 |
+| Thionville – Metz (BD TOPO) | (top of the list) | 42 MB | 2026-12-10 |
+
+**Built, not sent yet:** Grand Est, Provence-Alpes-Côte d'Azur, Hauts-de-France.
+
+**Still to build:** Normandie, Île-de-France, Auvergne-Rhône-Alpes, Nouvelle-Aquitaine Nord, Nouvelle-Aquitaine Sud, Bourgogne-Franche-Comté, Occitanie, Centre-Val de Loire, Pays de la Loire, Bretagne, Corse.
+<!-- downloads: end -->
 
 **Coming, in this order** (planned: no dates, nothing is published without the project lead's go):
 
@@ -49,7 +60,7 @@ Captures of the OSTIE app on an Android emulator, with the Thionville – Metz m
 
 ## What is published
 
-Every month (and on demand), the *Publish maps* workflow builds:
+Run by hand, the *Publish maps* workflow builds:
 
 - one **region map** per entry of [`regions.json`](regions.json), with full detail (zoom 15);
 - one **names file** per region (`<id>.names`): its places, streets and house numbers, for the app's offline search ("marseille", "31 route de Peppange à Bettembourg"). Format: `docs/formats/names-file.md` in the [OSTIE repository](https://github.com/head0/OSTIE2);
@@ -64,7 +75,17 @@ They are attached to a GitHub release. The latest catalogue is always at:
 https://github.com/head0/ostie-maps/releases/latest/download/catalogue.json
 ```
 
-Only the two most recently published releases are kept.
+*Publish maps* keeps only the two most recently published releases.
+
+**Regions built on the workshop PC** are sent with `send.py`, from Windows with `gh` signed in, on the project lead's go:
+
+```bash
+python send.py grand-est provence-alpes-cote-d-azur            # dry run: what it would upload and publish
+python send.py --upload grand-est provence-alpes-cote-d-azur   # does it
+python send.py --table                                        # only rewrites the table above
+```
+
+It reads `H:\OSTIE-data\out\<id>`, refuses a region with a failed or missing check, a missing or changed file, or a file over 2 GB, and makes a new release with these files and a catalogue that is the published one plus them (or with them in place of the same ids). The other regions keep their addresses in the releases that already hold them: nothing is overwritten or deleted, so those releases must stay. *Publish maps* refuses to run while the latest release comes from `send.py`.
 
 ## Regions
 
@@ -80,7 +101,7 @@ The app shows the regions as a tree (D-82 of OSTIE): countries or groups first, 
 
 A region can name the source of its base map with `"base"`: `"osm"` (the default: OpenStreetMap, cut from the Protomaps daily build) or `"bdtopo"` (IGN BD TOPO, France only; give the département as IGN names it, for example `"bdtopo": "D057"`). Whatever the source, the file has the same layers, so the app draws it with the same style. `thionville-metz` is the first region that uses it (with `"elevation": "rgealti"`): the *Build one region* workflow builds any region of `regions.json` whole, on demand, and attaches the files without publishing them (D057 map 33 MB in about 1 min, RGE ALTI grid 2.5 min, contours 3.4 MB, relief 2.8 MB, 09/12/2026). Its rectangle (6.00 to 6.45 E, 49.02 to 49.47 N) is empty where it crosses into Germany and Luxembourg (north-east corner) and, along its west edge, where it reaches Meurthe-et-Moselle.
 
-**A whole French region.** IGN also publishes BD TOPO per administrative region: `"bdtopo": "R44"` takes the GeoPackage of Grand Est (all its départements in one file, 2.0 GB to download), so a region over several départements needs nothing more than its code (`R11` Île-de-France, `R24` Centre-Val de Loire, `R27` Bourgogne-Franche-Comté, `R28` Normandie, `R32` Hauts-de-France, `R44` Grand Est, `R52` Pays de la Loire, `R53` Bretagne, `R75` Nouvelle-Aquitaine, `R76` Occitanie, `R84` Auvergne-Rhône-Alpes, `R93` Provence-Alpes-Côte d'Azur, `R94` Corse). Its `polygon` is the region's own outline: `python3 outline.py 44` prints it from IGN's ADMIN EXPRESS (largest piece only, simplified to about 1 km, a few hundred points; islands apart from it are left out). A region being tried goes in [`regions-trial.json`](regions-trial.json), which only *Build one region* reads (input *file*): *Publish maps*, by hand or on the 2nd of each month, reads `regions.json` alone, so nothing in the trial file is published. The French regions are there (Nouvelle-Aquitaine in two halves, cut at 45.1° N); on the workshop PC, `build-queue.sh` builds several one after the other.
+**A whole French region.** IGN also publishes BD TOPO per administrative region: `"bdtopo": "R44"` takes the GeoPackage of Grand Est (all its départements in one file, 2.0 GB to download), so a region over several départements needs nothing more than its code (`R11` Île-de-France, `R24` Centre-Val de Loire, `R27` Bourgogne-Franche-Comté, `R28` Normandie, `R32` Hauts-de-France, `R44` Grand Est, `R52` Pays de la Loire, `R53` Bretagne, `R75` Nouvelle-Aquitaine, `R76` Occitanie, `R84` Auvergne-Rhône-Alpes, `R93` Provence-Alpes-Côte d'Azur, `R94` Corse). Its `polygon` is the region's own outline: `python3 outline.py 44` prints it from IGN's ADMIN EXPRESS (largest piece only, simplified to about 1 km, a few hundred points; islands apart from it are left out). A region being tried goes in [`regions-trial.json`](regions-trial.json), which only *Build one region* reads (input *file*): *Publish maps* reads `regions.json` alone, so it publishes nothing of the trial file (`send.py` can, one region at a time). The French regions are there (Nouvelle-Aquitaine in two halves, cut at 45.1° N); on the workshop PC, `build-queue.sh` builds several one after the other.
 
 To add a region, add an entry to `regions.json`: an `id` (lowercase, dashes), a `name`, its `group` (above), a `maxzoom` (15 = full detail) and a `polygon` of `[longitude, latitude]` points, closed (last point = first point), and `osm`, the [Geofabrik](https://download.geofabrik.de) extracts that cover it (their path without `-latest.osm.pbf`; names outside these extracts are not searchable). An optional `relief_maxzoom` sets the finest zoom of the relief file (12 by default, about 25 m per pixel; each step more is four times the size). Then run *Actions* → *Publish maps* → *Run workflow*.
 
