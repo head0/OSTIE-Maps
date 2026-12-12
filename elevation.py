@@ -129,6 +129,25 @@ def download(url, path):
     raise SystemExit(f"Could not download {url}")
 
 
+def whole_block(url, path, size, name):
+    """One RGE ALTI block of `size` bytes; returns where it is: `path`, or its place in IGN_CACHE. With IGN_CACHE (a folder that outlives the build, off
+    by default) the block is kept there as `name` and taken from there next time; it takes that name only
+    once it is whole, so a build killed half-way never leaves a block that would be taken for good."""
+    keep = os.environ.get("IGN_CACHE")
+    kept = os.path.join(keep, "elevation", name) if keep else path
+    if not (keep and os.path.isfile(kept) and os.path.getsize(kept) == size):
+        part = kept + ".part" if keep else path
+        if keep:
+            os.makedirs(os.path.dirname(kept), exist_ok=True)
+        if not download(url, part):
+            raise SystemExit("The RGE ALTI service refused a block")
+        if os.path.getsize(part) != size:
+            raise SystemExit(f"The RGE ALTI service did not answer with altitudes: {part}")
+        if keep:
+            os.replace(part, kept)
+    return kept
+
+
 def copernicus(bbox, folder):
     """The one-degree tiles that cover the box. A tile that does not exist is open sea."""
     west, south, east, north = bbox
@@ -174,10 +193,8 @@ def rgealti(bbox, folder):
         x, y, x1, y0 = block
         w, h = round((x1 - x) / 5), round((y - y0) / 5)
         path = os.path.join(folder, f"rgealti_{x:.0f}_{y:.0f}.bil")
-        if not download(RGEALTI_WMS.format(x0=x, y0=y0, x1=x1, y1=y, w=w, h=h), path):
-            raise SystemExit("The RGE ALTI service refused a block")
-        if os.path.getsize(path) != w * h * 4:
-            raise SystemExit(f"The RGE ALTI service did not answer with altitudes: {path}")
+        url = RGEALTI_WMS.format(x0=x, y0=y0, x1=x1, y1=y, w=w, h=h)
+        path = whole_block(url, path, w * h * 4, f"rgealti_{x}_{y}_{x1}_{y0}.bil")
         with open(path[:-4] + ".hdr", "w", encoding="ascii") as f:
             f.write(
                 f"NROWS {h}\nNCOLS {w}\nNBANDS 1\nNBITS 32\nPIXELTYPE FLOAT\nBYTEORDER I\nLAYOUT BIL\n"

@@ -1,4 +1,5 @@
 """Unit tests of elevation.py that need no GDAL and no network: `python3 -m unittest`."""
+import os
 import re
 import tempfile
 import threading
@@ -48,7 +49,7 @@ class Padding(unittest.TestCase):
 
 
 class Downloads(unittest.TestCase):
-    def blocks(self, wanted=None):
+    def blocks(self, wanted=None, cache=None, short=False):
         """The files rgealti() gives for a box of about 4 × 3 blocks of 100 pixels, with a fake service; and how many ran at once."""
         state = {"now": 0, "most": 0, "urls": []}
         lock = threading.Lock()
@@ -61,7 +62,7 @@ class Downloads(unittest.TestCase):
                 state["urls"].append(url)
             time.sleep(0.05)
             with open(path, "wb") as f:
-                f.write(bytes(width * height * 4))
+                f.write(bytes(width * height * 4 - (1 if short else 0)))
             with lock:
                 state["now"] -= 1
             return True
@@ -69,6 +70,8 @@ class Downloads(unittest.TestCase):
         # Lambert-93 corners of a box that is 4 blocks wide and 3 high: x from 0 to 2000, y from 0 to 1500.
         points = "\n".join(f"{x} {y} 0" for x in (0, 2000) for y in (0, 1500))
         env = {"OSTIE_DOWNLOADS": str(wanted)} if wanted else {}
+        if cache:
+            env["IGN_CACHE"] = cache
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict("os.environ", env), \
                 mock.patch.object(elevation, "RGEALTI_BLOCK", 100), mock.patch.object(elevation, "download", download), \
                 mock.patch.object(elevation, "run", return_value=points):
@@ -88,6 +91,27 @@ class Downloads(unittest.TestCase):
 
     def test_one_at_a_time_when_asked(self):
         self.assertEqual(self.blocks(wanted=1)[1]["most"], 1)
+
+    def test_kept_blocks_are_not_downloaded_again(self):
+        with tempfile.TemporaryDirectory() as cache:
+            first, again = self.blocks(cache=cache)[1], self.blocks(cache=cache)[1]
+        self.assertGreaterEqual(len(first["urls"]), 12)
+        self.assertEqual(again["urls"], [])
+
+    def test_a_kept_block_that_is_not_whole_is_downloaded_again(self):
+        with tempfile.TemporaryDirectory() as cache:
+            self.blocks(cache=cache)
+            folder = os.path.join(cache, "elevation")
+            half = os.path.join(folder, sorted(os.listdir(folder))[0])
+            with open(half, "r+b") as f:
+                f.truncate(100)
+            self.assertEqual(len(self.blocks(cache=cache)[1]["urls"]), 1)
+
+    def test_a_short_answer_is_never_kept(self):
+        with tempfile.TemporaryDirectory() as cache:
+            with self.assertRaises(SystemExit):
+                self.blocks(cache=cache, short=True)
+            self.assertEqual([f for f in os.listdir(os.path.join(cache, "elevation")) if f.endswith(".bil")], [])
 
 
 if __name__ == "__main__":

@@ -4,7 +4,9 @@
 #
 # Usage: build-region.sh REGION_ID          (FILE=regions-trial.json for a region being tried)
 #   OSTIE_HOME  (~/ostie)                   venv/, work folders, logs
-#   OSTIE_DATA  (/mnt/h/OSTIE-data)         downloads/ (OSM extracts, kept), out/REGION_ID/ (results)
+#   OSTIE_DATA  (/mnt/h/OSTIE-data)         downloads/ (OSM extracts, and IGN's files in downloads/ign, kept),
+#                                           out/REGION_ID/ (results). IGN's files are kept while KEEP_MIN (300) GB
+#                                           stay free there; below that nothing is added and nothing is deleted.
 # Exit code 0 only if the build and its checks (pmtiles verify, check.py contours) passed; the work folder
 # (OSTIE_HOME/work-REGION_ID) is deleted only then.
 set -u
@@ -20,6 +22,12 @@ OUT=$DATA/out/$REGION
 export REGIONS=$HOME_DIR/one-$REGION.json KEEP_INPUTS=1
 jq --arg id "$REGION" '{regions: [.regions[] | select(.id == $id)]}' "$MAPS/${FILE:-regions.json}" > "$REGIONS"
 test "$(jq '.regions | length' "$REGIONS")" = 1 || { echo "no region $REGION in ${FILE:-regions.json}" >&2; exit 1; }
+if [ "$(df --output=avail -BG "$DATA" | tail -1 | tr -dc 0-9)" -ge "${KEEP_MIN:-300}" ]; then
+  export IGN_CACHE=$DATA/downloads/ign
+else
+  unset IGN_CACHE
+  echo "less than ${KEEP_MIN:-300} GB free on $DATA: IGN's downloads are not kept this time"
+fi
 rm -rf "./work-${REGION:?}"
 mkdir "$W" && mkdir -p "$DATA/downloads" "$OUT" && ln -s "$DATA/downloads" "$W/pbf" || exit 1
 start_disk=$(df --output=used -BM / | tail -1 | tr -d ' M')

@@ -6,6 +6,7 @@
 # (a few hundred MB, 2 to 3 GB once unpacked) and converts it with Planetiler and bdtopo.yml.
 # BDTOPO_EDITION=YYYY-MM-DD takes that edition instead of the latest; KEEP_INPUTS=1 leaves the
 # GeoPackage and Planetiler beside the output, in bdtopo-<ZONE>, where the next build finds them.
+# IGN_CACHE=DIR (off by default) keeps the downloaded archive in DIR/bdtopo and takes it from there next time.
 #
 # Requires `curl`, `7z` and Java 25 or later. Planetiler is downloaded if PLANETILER_JAR is not set.
 # Data: © IGN, BD TOPO®, Licence Ouverte / Open Licence 2.0 (Etalab).
@@ -38,10 +39,25 @@ mkdir -p "$WORK"
 
   gpkg="$WORK/$edition.gpkg"
   if [ ! -f "$gpkg" ]; then
-    curl -sSfL --retry 3 -o "$WORK/$edition.7z" "$archive"
-    7z e -y -bd -o"$WORK/unpacked" "$WORK/$edition.7z" '*.gpkg' -r > /dev/null
+    sevenzip="$WORK/$edition.7z"
+    if [ -n "${IGN_CACHE:-}" ]; then
+      mkdir -p "$IGN_CACHE/bdtopo"
+      sevenzip="$IGN_CACHE/bdtopo/$edition.7z"
+    fi
+    # A kept archive is whole if it has the size the server announced when it was downloaded (.size).
+    if [ -z "${IGN_CACHE:-}" ] || [ "$(stat -c %s "$sevenzip" 2> /dev/null || true)" != "$(cat "$sevenzip.size" 2> /dev/null || echo none)" ]; then
+      # curl fails on a transfer shorter than announced; the archive takes its name only after that.
+      curl -sSfL --retry 3 -D "$WORK/headers" -o "$sevenzip.part" "$archive"
+      announced=$(grep -i '^content-length:' "$WORK/headers" | tail -1 | tr -dc '0-9')
+      [ -z "$announced" ] || [ "$(stat -c %s "$sevenzip.part")" = "$announced" ] || { echo "Archive not whole: $sevenzip.part" >&2; exit 1; }
+      stat -c %s "$sevenzip.part" > "$sevenzip.size"
+      mv "$sevenzip.part" "$sevenzip"
+      rm "$WORK/headers"
+    fi
+    7z e -y -bd -o"$WORK/unpacked" "$sevenzip" '*.gpkg' -r > /dev/null
     mv "$WORK"/unpacked/*.gpkg "$gpkg"
-    rm -r "$WORK/unpacked" "$WORK/$edition.7z"
+    rm -r "$WORK/unpacked"
+    [ -n "${IGN_CACHE:-}" ] || rm "$sevenzip"
   fi
 
   jar="${PLANETILER_JAR:-$WORK/planetiler-$PLANETILER_VERSION.jar}"
