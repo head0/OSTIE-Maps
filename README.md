@@ -21,7 +21,7 @@ Captures of the OSTIE app on an Android emulator, with the Thionville – Metz m
 ## What is there, what is coming
 
 <!-- downloads: written by send.py, do not edit by hand -->
-**What the phone can download today** (catalogue of 10 regions):
+**What the phone can download today** (catalogue of 11 regions):
 
 | Region | In the app's tree | To download | Published |
 | --- | --- | --- | --- |
@@ -35,8 +35,9 @@ Captures of the OSTIE app on an Android emulator, with the Thionville – Metz m
 | Normandie | France | 550 MB | 2026-12-12 |
 | Provence-Alpes-Côte d'Azur | France | 1108 MB | 2026-12-12 |
 | Île-de-France | France | 371 MB | 2026-12-12 |
+| Nouvelle-Aquitaine Nord | France / Nouvelle-Aquitaine | 922 MB | 2026-12-12 |
 
-**Still to build:** Nouvelle-Aquitaine Nord, Nouvelle-Aquitaine Sud, Bourgogne-Franche-Comté, Occitanie, Centre-Val de Loire, Pays de la Loire, Bretagne, Corse.
+**Still to build:** Nouvelle-Aquitaine Sud, Bourgogne-Franche-Comté, Occitanie, Centre-Val de Loire, Pays de la Loire, Bretagne, Corse.
 <!-- downloads: end -->
 
 **Coming, in this order** (planned: no dates, nothing is published without the project lead's go):
