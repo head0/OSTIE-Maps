@@ -24,6 +24,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy
 
@@ -61,6 +62,9 @@ RGEALTI_WMS = (
     "&LAYERS=ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES&FORMAT=image/x-bil;bits=32"
     "&BBOX={x0},{y0},{x1},{y1}&WIDTH={w}&HEIGHT={h}"
 )
+# Blocks fetched at once from the service: a public server, so few (3 by default, never more than 4).
+DOWNLOADS = 3
+MAX_DOWNLOADS = 4
 RGEALTI_BLOCK = 4000  # pixels a side; the service refuses more than 5010
 RGEALTI_NODATA = -99999
 NODATA = -32768
@@ -70,6 +74,19 @@ LOWEST_METERS = -500
 EARTH = 6378137.0
 # Past the edge of the grid, the pixels over which the relief tiles go from the edge to one flat altitude.
 FLAT_AFTER = 16
+
+
+STARTED = time.monotonic()
+
+
+def stamp(message):
+    """A line of the build log with the time of day and the minutes since this script started: each step's time is read from the log."""
+    print(f"[{time.strftime('%H:%M:%S')} +{(time.monotonic() - STARTED) / 60:5.1f} min] {message}", flush=True)
+
+
+def downloads():
+    """How many blocks to fetch at once: OSTIE_DOWNLOADS, else DOWNLOADS, and at most MAX_DOWNLOADS."""
+    return max(1, min(MAX_DOWNLOADS, int(os.environ.get("OSTIE_DOWNLOADS", DOWNLOADS))))
 
 
 def run(*args, stdin=None):
@@ -97,7 +114,7 @@ def mercator(lon, lat):
 
 
 def download(url, path):
-    for attempt in range(5):
+    for attempt in range(10):
         try:
             with urllib.request.urlopen(url, timeout=300) as response, open(path, "wb") as f:
                 while chunk := response.read(1 << 20):
@@ -106,9 +123,9 @@ def download(url, path):
         except urllib.error.HTTPError as error:
             if error.code in (403, 404):
                 return False
-            time.sleep(5 * (attempt + 1))
+            time.sleep(15 * (attempt + 1))
         except OSError:
-            time.sleep(5 * (attempt + 1))
+            time.sleep(15 * (attempt + 1))
     raise SystemExit(f"Could not download {url}")
 
 
@@ -142,27 +159,36 @@ def rgealti(bbox, folder):
 
     x_min, x_max = snap(min(p[0] for p in points), False), snap(max(p[0] for p in points), True)
     y_min, y_max = snap(min(p[1] for p in points), False), snap(max(p[1] for p in points), True)
-    files = []
+    blocks = []
     step = RGEALTI_BLOCK * 5
     y = y_max
     while y > y_min:
         x = x_min
         while x < x_max:
             x1, y0 = min(x + step, x_max), max(y - step, y_min)
-            w, h = round((x1 - x) / 5), round((y - y0) / 5)
-            path = os.path.join(folder, f"rgealti_{x:.0f}_{y:.0f}.bil")
-            if not download(RGEALTI_WMS.format(x0=x, y0=y0, x1=x1, y1=y, w=w, h=h), path):
-                raise SystemExit("The RGE ALTI service refused a block")
-            if os.path.getsize(path) != w * h * 4:
-                raise SystemExit(f"The RGE ALTI service did not answer with altitudes: {path}")
-            with open(path[:-4] + ".hdr", "w", encoding="ascii") as f:
-                f.write(
-                    f"NROWS {h}\nNCOLS {w}\nNBANDS 1\nNBITS 32\nPIXELTYPE FLOAT\nBYTEORDER I\nLAYOUT BIL\n"
-                    f"ULXMAP {x + 2.5}\nULYMAP {y - 2.5}\nXDIM 5\nYDIM 5\nNODATA {RGEALTI_NODATA}\n"
-                )
-            files.append(path)
+            blocks.append((x, y, x1, y0))
             x = x1
         y -= step
+
+    def fetch(block):
+        x, y, x1, y0 = block
+        w, h = round((x1 - x) / 5), round((y - y0) / 5)
+        path = os.path.join(folder, f"rgealti_{x:.0f}_{y:.0f}.bil")
+        if not download(RGEALTI_WMS.format(x0=x, y0=y0, x1=x1, y1=y, w=w, h=h), path):
+            raise SystemExit("The RGE ALTI service refused a block")
+        if os.path.getsize(path) != w * h * 4:
+            raise SystemExit(f"The RGE ALTI service did not answer with altitudes: {path}")
+        with open(path[:-4] + ".hdr", "w", encoding="ascii") as f:
+            f.write(
+                f"NROWS {h}\nNCOLS {w}\nNBANDS 1\nNBITS 32\nPIXELTYPE FLOAT\nBYTEORDER I\nLAYOUT BIL\n"
+                f"ULXMAP {x + 2.5}\nULYMAP {y - 2.5}\nXDIM 5\nYDIM 5\nNODATA {RGEALTI_NODATA}\n"
+            )
+        return path
+
+    stamp(f"RGE ALTI: {len(blocks)} blocks of {RGEALTI_BLOCK} x {RGEALTI_BLOCK} pixels, {downloads()} at a time")
+    with ThreadPoolExecutor(max_workers=downloads()) as pool:
+        files = list(pool.map(fetch, blocks))  # in the order of the blocks, as the warp below takes them
+    stamp(f"RGE ALTI: {len(files)} blocks downloaded")
     return files, "EPSG:2154"
 
 
@@ -193,6 +219,7 @@ def build(region, out):
         tiles = copernicus(bbox, folder)
         if tiles:
             warp(tiles, COPERNICUS["resampling"])
+            stamp(f"Copernicus drawn into the grid ({len(tiles)} tiles)")
         if name != "copernicus":
             # Drawn over Copernicus: only where the finer source has data.
             local = os.environ.get("ELEVATION_SOURCE")
@@ -203,6 +230,7 @@ def build(region, out):
             else:
                 files, srs = [source["path"]], None
             warp(files, source["resampling"], srs)
+            stamp(f"{name} drawn into the grid")
     print(f"{region['id']}: elevation grid from {name}, {source['grid_meters']} m, {os.path.getsize(out) / 1e6:.1f} MB")
 
 

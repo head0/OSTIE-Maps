@@ -14,14 +14,17 @@ import gzip
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ProcessPoolExecutor
 
 from pmtiles.tile import Compression, TileType, zxy_to_tileid
 from pmtiles.writer import Writer
 
 import elevation
+import strips
 
 FORMAT = "ostie-contours"
 LAYER = "contours"
@@ -42,6 +45,16 @@ SIMPLIFY_METERS = 1.5
 # A closed line shorter than this is a bump or a hole a few metres wide: noise at 1:25,000.
 MIN_LENGTH_METERS = 60
 LOWEST_METERS = elevation.LOWEST_METERS
+# The grid is contoured in strips of this many rows, a few at a time, so that no process holds the whole
+# region; each strip also reads OVERLAP_ROWS more on both sides, more than the blur reaches (3 pixels).
+STRIP_ROWS = 5000
+# ... and never more than this many pixels: a strip takes about 20 bytes a pixel in gdal_contour (measured on
+# Luxembourg: 1.6 GB for 85 million pixels; Grand Est strips of 295 million pixels ran the runner out of memory).
+STRIP_PIXELS = 60_000_000
+OVERLAP_ROWS = 8
+# Memory a strip of STRIP_PIXELS takes (for the number of strips run at once) and a ceiling.
+WORKER_GB = 1.5
+MAX_WORKERS = 8
 
 
 def blurred(grid, folder, pixel_meters):
@@ -74,28 +87,137 @@ def blurred(grid, folder, pixel_meters):
     return vrt
 
 
-def lines(grid, folder, stretch, interval):
-    """Contour lines as GeoJSON features, one by one, with the attributes of the format."""
+def workers():
+    """How many strips to contour at once: OSTIE_WORKERS, else what the cores and the free memory allow."""
+    if "OSTIE_WORKERS" in os.environ:
+        return max(1, int(os.environ["OSTIE_WORKERS"]))
+    try:
+        with open("/proc/meminfo", encoding="ascii") as f:
+            free_gb = int(next(line for line in f if line.startswith("MemAvailable")).split()[1]) / 1e6
+    except (OSError, StopIteration):
+        free_gb = 8  # not Linux: a plain default
+    return max(1, min(os.cpu_count() or 1, MAX_WORKERS, int(free_gb / WORKER_GB)))
+
+
+def contour_strip(job):
+    """Contours one strip; returns its whole lines (a file, as written by GDAL) and the runs cut at a seam."""
+    k, strip, bounds, vrt, first, last, width, interval, folder = job
+    window = os.path.join(folder, f"strip{k}.vrt")
+    raw = os.path.join(folder, f"strip{k}.geojsons")
+    whole = os.path.join(folder, f"whole{k:04d}.geojsons")
+    elevation.run("gdal_translate", "-q", "-of", "VRT", "-srcwin", 0, first, width, last - first, vrt, window)
+    # GeoJSON text sequences are in degrees when the raster says what its coordinates are, and stay in
+    # metres when it does not: the window forgets its projection (ogr2ogr is told it below).
+    with open(window, encoding="utf-8") as f:
+        text = f.read()
+    with open(window, "w", encoding="utf-8") as f:
+        f.write(re.sub(r"<SRS[^>]*>.*?</SRS>", "", text, flags=re.S))
+    elevation.run("gdal_contour", "-q", "-i", interval, "-a", "ele", "-f", "GeoJSONSeq", window, raw)
+    cut, count = [], 0
+    with open(raw, encoding="utf-8") as lines, open(whole, "w", encoding="utf-8") as out:
+        for line in lines:
+            feature = json.loads(line.lstrip("\x1e"))
+            ele = feature["properties"]["ele"]
+            if ele < LOWEST_METERS:
+                continue
+            points = [tuple(p) for p in feature["geometry"]["coordinates"]]
+            low, high = min(points, key=lambda p: p[1]), max(points, key=lambda p: p[1])
+            if strips.owner(bounds, low) == strip == strips.owner(bounds, high):
+                out.write(line.lstrip("\x1e"))  # all of it is this strip's
+                count += 1
+            elif strips.owner(bounds, low) <= strip <= strips.owner(bounds, high):
+                for run, cut_start, cut_end in strips.runs(bounds, strip, points):
+                    if cut_start or cut_end:
+                        cut.append((ele, run, cut_start, cut_end))
+                    else:
+                        out.write(json.dumps(strip_feature(ele, run)) + "\n")
+                        count += 1
+    os.remove(raw)
+    os.remove(window)
+    return whole, cut, count
+
+
+def strip_feature(ele, points):
+    return {"type": "Feature", "properties": {"ele": ele}, "geometry": {"type": "LineString", "coordinates": points}}
+
+
+def contour_files(grid, folder, stretch, interval, rows=None):
+    """GeoJSONSeq files, in Mercator metres, that together hold every contour line of the grid once.
+
+    The grid is cut in strips of about `rows` rows, contoured a few at a time, and the lines that cross
+    a seam are put back together (strips.py): the same lines as one pass over the whole grid.
+    """
     info = json.loads(elevation.run("gdalinfo", "-json", grid))
-    pixel_meters = info["geoTransform"][1] / stretch
-    raw = os.path.join(folder, "contours.fgb")
-    elevation.run("gdal_contour", "-q", "-i", interval, "-a", "ele", "-f", "FlatGeobuf",
-                  blurred(grid, folder, pixel_meters), raw)  # fmt: skip
+    width, height = info["size"]
+    origin, pixel_y = info["geoTransform"][3], info["geoTransform"][5]
+    vrt = blurred(grid, folder, info["geoTransform"][1] / stretch)
+    count = max(1, round(height / (rows or STRIP_ROWS)), 0 if rows else -(-width * height // STRIP_PIXELS))
+    edges = [round(i * height / count) for i in range(count + 1)]  # rows, from the top
+    # y where a strip ends and the next begins, ascending: the strip at the top is the last one.
+    bounds = [origin + edges[i] * pixel_y for i in range(count - 1, 0, -1)]
+    jobs = []
+    for k in range(count):
+        first, last = max(0, edges[k] - OVERLAP_ROWS), min(height, edges[k + 1] + OVERLAP_ROWS)
+        jobs.append((k, count - 1 - k, bounds, vrt, first, last, width, interval, folder))
+    at_once = min(workers(), count)
+    elevation.stamp(f"contours: {count} strips of about {height // count} rows, {at_once} at a time")
+    with ProcessPoolExecutor(max_workers=at_once) as pool:
+        done = list(pool.map(contour_strip, jobs))
+    elevation.stamp(f"contours: {sum(n for _, _, n in done)} whole lines, {sum(len(c) for _, c, _ in done)} runs to join")
+    files = [whole for whole, _, _ in done]
+    cut = [run for _, runs, _ in done for run in runs]
+    if cut:
+        joined = os.path.join(folder, "joined.geojsons")
+        with open(joined, "w", encoding="utf-8") as f:
+            for ele, points in strips.stitch(cut):
+                f.write(json.dumps(strip_feature(ele, points)) + "\n")
+        if strips.stitch.alone:
+            raise SystemExit(f"{strips.stitch.alone} runs cut at a seam have no other half, e.g. {strips.stitch.lonely[:3]}")
+        files.append(joined)
+    return files
+
+
+def finish(job):
+    """One file of contour lines in Mercator metres -> a file of GeoJSON features in degrees: reprojected,
+    simplified, short lines dropped, the attributes of the format. Returns its path, or None if it is empty."""
+    path, stretch = job
+    if os.path.getsize(path) == 0:
+        os.remove(path)
+        return None
     # The grid is in Mercator metres, `stretch` times longer than metres on the ground.
+    layer = os.path.splitext(os.path.basename(path))[0]
+    done = path + ".features"
     ogr = subprocess.Popen(
-        ["ogr2ogr", "-f", "GeoJSONSeq", "/vsistdout/", raw, "-t_srs", "EPSG:4326",
+        ["ogr2ogr", "-f", "GeoJSONSeq", "/vsistdout/", path, "-s_srs", "EPSG:3857", "-t_srs", "EPSG:4326",
          "-simplify", str(SIMPLIFY_METERS * stretch), "-lco", "COORDINATE_PRECISION=6",
          "-dialect", "SQLite", "-sql",
-         f"SELECT ele, geometry FROM contour WHERE ele >= {LOWEST_METERS} AND ST_Length(geometry) >= {MIN_LENGTH_METERS * stretch}"],
+         f"SELECT ele, geometry FROM {layer} WHERE ST_Length(geometry) >= {MIN_LENGTH_METERS * stretch}"],
         stdout=subprocess.PIPE, text=True,
     )  # fmt: skip
-    for line in ogr.stdout:
-        feature = json.loads(line.lstrip("\x1e"))
-        ele = round(feature["properties"]["ele"])
-        feature["properties"] = {"ele": ele, "index": ele % INDEX_EVERY == 0}
-        yield ele, json.dumps(feature, separators=(",", ":")) + "\n"
+    with open(done, "w", encoding="utf-8") as out:
+        for line in ogr.stdout:
+            feature = json.loads(line.lstrip("\x1e"))
+            ele = round(feature["properties"]["ele"])
+            feature["properties"] = {"ele": ele, "index": ele % INDEX_EVERY == 0}
+            out.write(json.dumps(feature, separators=(",", ":")) + "\n")
     if ogr.wait() != 0:
         raise SystemExit("ogr2ogr failed")
+    os.remove(path)
+    return done
+
+
+def lines(grid, folder, stretch, interval):
+    """Contour lines as (elevation, GeoJSON feature text), one by one, with the attributes of the format."""
+    files = contour_files(grid, folder, stretch, interval)
+    # The files are finished a few at a time, as the strips were drawn: this is the longest step on a large region.
+    with ProcessPoolExecutor(max_workers=max(1, min(workers(), len(files)))) as pool:
+        for done in pool.map(finish, [(path, stretch) for path in files]):
+            if done is None:
+                continue
+            with open(done, encoding="utf-8") as f:
+                for line in f:
+                    yield int(line.rsplit('"ele":', 1)[1].split(",", 1)[0]), line
+            os.remove(done)
 
 
 def build(region, grid, out):

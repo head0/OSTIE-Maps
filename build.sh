@@ -103,7 +103,10 @@ for i in $(seq 0 $((count - 1))); do
     pbf=()
     for extract in $(jq -r '.osm[]' <<< "$region"); do
       file="$OUT/pbf/$(basename "$extract").osm.pbf"
-      [ -f "$file" ] || curl -sSfL --retry 4 --retry-all-errors -o "$file" "https://download.geofabrik.de/${extract}-${GEOFABRIK_DATE:-latest}.osm.pbf"
+      # Geofabrik refused the GitHub runners for hours on 11/12/2026: the extracts of the French regions
+      # (europe/france/<name>) are also on the OpenStreetMap France mirror, one file a day, names with "_".
+      [ -f "$file" ] || curl -sSfL --retry 3 --retry-delay 10 --retry-all-errors -o "$file" "https://download.geofabrik.de/${extract}-${GEOFABRIK_DATE:-latest}.osm.pbf" \
+        || curl -sSfL --retry 3 --retry-delay 10 --retry-all-errors -o "$file" "https://download.openstreetmap.fr/extracts/${extract//-/_}.osm.pbf"
       pbf+=("$file")
     done
     python3 "$(dirname "$0")/names.py" "$id" "$OUT/$id.names" "${pbf[@]}"

@@ -1,5 +1,10 @@
 """Unit tests of elevation.py that need no GDAL and no network: `python3 -m unittest`."""
+import re
+import tempfile
+import threading
+import time
 import unittest
+from unittest import mock
 
 import numpy
 
@@ -40,6 +45,49 @@ class Padding(unittest.TestCase):
         filled = elevation.filled(self.meters)
         numpy.testing.assert_array_equal(filled[39, 35:65], self.inside[0])
         numpy.testing.assert_array_equal(filled[40:60, 34], numpy.where(self.inside[:, 0] == NODATA, 0, self.inside[:, 0]))
+
+
+class Downloads(unittest.TestCase):
+    def blocks(self, wanted=None):
+        """The files rgealti() gives for a box of about 4 × 3 blocks of 100 pixels, with a fake service; and how many ran at once."""
+        state = {"now": 0, "most": 0, "urls": []}
+        lock = threading.Lock()
+
+        def download(url, path):
+            width, height = (int(v) for v in re.search(r"WIDTH=(\d+)&HEIGHT=(\d+)", url).groups())
+            with lock:
+                state["now"] += 1
+                state["most"] = max(state["most"], state["now"])
+                state["urls"].append(url)
+            time.sleep(0.05)
+            with open(path, "wb") as f:
+                f.write(bytes(width * height * 4))
+            with lock:
+                state["now"] -= 1
+            return True
+
+        # Lambert-93 corners of a box that is 4 blocks wide and 3 high: x from 0 to 2000, y from 0 to 1500.
+        points = "\n".join(f"{x} {y} 0" for x in (0, 2000) for y in (0, 1500))
+        env = {"OSTIE_DOWNLOADS": str(wanted)} if wanted else {}
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict("os.environ", env), \
+                mock.patch.object(elevation, "RGEALTI_BLOCK", 100), mock.patch.object(elevation, "download", download), \
+                mock.patch.object(elevation, "run", return_value=points):
+            files, srs = elevation.rgealti((0, 0, 1, 1), folder)
+        return files, state
+
+    def test_blocks_come_in_order_and_three_at_a_time(self):
+        files, state = self.blocks()
+        self.assertGreaterEqual(len(files), 12)
+        # Rows from the top, each from the left: the order the warp takes them in.
+        places = [tuple(int(v) for v in re.search(r"rgealti_(-?\d+)_(-?\d+)\.bil", f).groups()) for f in files]
+        self.assertEqual(places, sorted(places, key=lambda p: (-p[1], p[0])))
+        self.assertEqual(state["most"], 3)
+
+    def test_never_more_than_four_at_a_time(self):
+        self.assertEqual(self.blocks(wanted=9)[1]["most"], 4)
+
+    def test_one_at_a_time_when_asked(self):
+        self.assertEqual(self.blocks(wanted=1)[1]["most"], 1)
 
 
 if __name__ == "__main__":
