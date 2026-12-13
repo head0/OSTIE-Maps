@@ -12,7 +12,7 @@
     {
       "id": "metz-luxembourg",
       "name": "Metz – Luxembourg",
-      "group": ["france"],
+      "group": ["test"],
       "maxzoom": 15,
       "osm": ["europe/luxembourg", "europe/france/lorraine"],
       "polygon": [[5.85, 49.00], [6.55, 49.00], [6.55, 49.70], [5.85, 49.70], [5.85, 49.00]]
@@ -20,7 +20,7 @@
     {
       "id": "thionville-metz",
       "name": "Thionville – Metz (BD TOPO)",
-      "group": ["france"],
+      "group": ["test"],
       "maxzoom": 15,
       "base": "bdtopo",
       "bdtopo": "D057",

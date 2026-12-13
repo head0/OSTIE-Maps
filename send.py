@@ -4,6 +4,7 @@ Run from Windows, in this repository, with the `gh` signed in there (never from 
 it only prints what it would do: nothing is created, changed or sent.
 
 Usage: python send.py [--upload] [--data H:/OSTIE-data/out] REGION_ID...
+       python send.py --groups [--upload]   moves published regions to the groups the region files give now
        python send.py --table      only rewrites the README's table from the catalogue published now
 
 The app reads `catalogue.json` of the latest release. An upload makes a new release holding the files of
@@ -11,6 +12,9 @@ the regions sent and a catalogue that is the published one plus them, or with th
 ids. The other regions keep their addresses in the releases that already hold them, so nothing is
 uploaded twice and no published file is ever overwritten. The release is a draft until every file is
 in it, the catalogue last: the app sees all of it or nothing. Nothing is ever deleted.
+
+With --groups the new release holds the catalogue alone: the published one, with the "group" of each
+region taken from regions.json (or regions-trial.json). Every file stays where it is.
 
 After an upload (and with --table) the table of what the phone can download is rewritten in README.md.
 It stays a local change: commit it on a branch and open a pull request.
@@ -100,6 +104,16 @@ def merge(published, regions, build, base_url):
     return out
 
 
+def regroup(published, listed):
+    """`published` with the place in the app's tree that `listed` (entries of the region files) gives each region."""
+    groups = {r["id"]: r["group"] for r in listed if "group" in r}
+    out = json.loads(json.dumps(published))
+    for region in out["regions"]:
+        if region["id"] in groups:
+            region["group"] = groups[region["id"]]
+    return out
+
+
 def table(published, waiting, to_build):
     """The README's part: what the published catalogue offers, then the names of what is not there yet."""
     lines = [f"**What the phone can download today** (catalogue of {len(published['regions'])} regions):", "",
@@ -154,9 +168,10 @@ def main(argv=None):
     parser.add_argument("--data", default="H:/OSTIE-data/out")
     parser.add_argument("--upload", action="store_true", help="really create the release; without it, only print")
     parser.add_argument("--table", action="store_true", help="only rewrite the README's table; sends nothing")
+    parser.add_argument("--groups", action="store_true", help="republish only the catalogue, with today's groups")
     args = parser.parse_args(argv)
-    if bool(args.regions) == args.table:
-        parser.error("give region ids, or --table alone")
+    if bool(args.regions) + args.table + args.groups != 1:
+        parser.error("give region ids, or --table or --groups alone")
     with open(os.path.join(HERE, "regions-trial.json"), encoding="utf-8") as f:
         trial = json.load(f)["regions"]
     readme = os.path.join(HERE, "README.md")
@@ -179,16 +194,25 @@ def main(argv=None):
         return
     tag = f"maps-{datetime.datetime.now(datetime.timezone.utc):%Y%m%d-%H%M}"
     base_url = latest["url"].replace(f"/releases/tag/{latest['tagName']}", f"/releases/download/{tag}")
-    merged = merge(published, [region for region, _ in loaded], max(build for _, build in loaded), base_url)
+    if args.groups:
+        with open(os.path.join(HERE, "regions.json"), encoding="utf-8") as f:
+            merged = regroup(published, trial + json.load(f)["regions"])
+        if merged == published:
+            raise SystemExit("Nothing to move: the published groups are already those of the region files.")
+    else:
+        merged = merge(published, [region for region, _ in loaded], max(build for _, build in loaded), base_url)
     files = [os.path.join(args.data, region["id"], part["file"]) for region, _ in loaded for part in parts(region)]
 
     print(f"Published now: {latest['tagName']}. New release: {tag}")
     for path in files:
         print(f"  upload {os.path.getsize(path) / 1e6:9.1f} MB  {path}")
     print(f"  upload catalogue.json, last. {sum(map(os.path.getsize, files)) / 1e9:.2f} GB in all")
-    had = {r["id"] for r in published["regions"]}
+    had = {r["id"]: r for r in published["regions"]}
     for region in merged["regions"]:
-        what = "kept" if region["id"] not in {r["id"] for r, _ in loaded} else "replaced" if region["id"] in had else "added"
+        if region["id"] in {r["id"] for r, _ in loaded}:
+            what = "replaced" if region["id"] in had else "added"
+        else:
+            what = "kept" if region == had[region["id"]] else "moved"
         print(f"  {what:8} {region['id']:32} {'/'.join(region.get('group', [])) or '(top of the list)'}")
     text = json.dumps(merged, ensure_ascii=False, indent=2) + "\n"
     downloads = table(merged, *local_state(args.data, merged, trial))
@@ -199,8 +223,9 @@ def main(argv=None):
         return
 
     gh("release", "create", tag, "--draft", "--title", f"{TITLE} {merged['build']}", "--notes",
-       f"Built on the workshop PC: {', '.join(args.regions)}. © IGN (BD TOPO®, RGE ALTI®), Licence Ouverte 2.0; "
-       "© OpenStreetMap contributors, ODbL.")  # fmt: skip
+       ("Only the catalogue: regions moved in the app's list." if args.groups
+        else f"Built on the workshop PC: {', '.join(args.regions)}.")
+       + " © IGN (BD TOPO®, RGE ALTI®), Licence Ouverte 2.0; © OpenStreetMap contributors, ODbL.")  # fmt: skip
     for path in files:
         print(f"uploading {path}", flush=True)
         gh("release", "upload", tag, path)

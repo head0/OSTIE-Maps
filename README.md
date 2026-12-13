@@ -25,10 +25,7 @@ Captures of the OSTIE app on an Android emulator, with the Thionville – Metz m
 
 | Region | In the app's tree | To download | Published |
 | --- | --- | --- | --- |
-| Luxembourg | (top of the list) | 177 MB | 2026-12-10 |
-| Metz – Luxembourg | (top of the list) | 86 MB | 2026-12-10 |
-| Provence (Gap – Arles – Marseille – Toulon) | (top of the list) | 244 MB | 2026-12-10 |
-| Thionville – Metz (BD TOPO) | (top of the list) | 42 MB | 2026-12-10 |
+| Luxembourg | Benelux | 177 MB | 2026-12-10 |
 | Auvergne-Rhône-Alpes | France | 2162 MB | 2026-12-12 |
 | Bourgogne-Franche-Comté | France | 965 MB | 2026-12-13 |
 | Bretagne | France | 575 MB | 2026-12-13 |
@@ -39,10 +36,13 @@ Captures of the OSTIE app on an Android emulator, with the Thionville – Metz m
 | Normandie | France | 550 MB | 2026-12-12 |
 | Occitanie | France | 1872 MB | 2026-12-13 |
 | Pays de la Loire | France | 690 MB | 2026-12-13 |
+| Provence (Gap – Arles – Marseille – Toulon) | France | 244 MB | 2026-12-10 |
 | Provence-Alpes-Côte d'Azur | France | 1108 MB | 2026-12-12 |
 | Île-de-France | France | 371 MB | 2026-12-12 |
 | Nouvelle-Aquitaine Nord | France / Nouvelle-Aquitaine | 922 MB | 2026-12-12 |
 | Nouvelle-Aquitaine Sud | France / Nouvelle-Aquitaine | 937 MB | 2026-12-13 |
+| Metz – Luxembourg | Test | 86 MB | 2026-12-10 |
+| Thionville – Metz (BD TOPO) | Test | 42 MB | 2026-12-10 |
 <!-- downloads: end -->
 
 **Coming, in this order** (planned: no dates, nothing is published without the project lead's go):
@@ -91,6 +91,8 @@ https://github.com/head0/ostie-maps/releases/latest/download/catalogue.json
 ```bash
 python send.py grand-est provence-alpes-cote-d-azur            # dry run: what it would upload and publish
 python send.py --upload grand-est provence-alpes-cote-d-azur   # does it
+python send.py --groups                                       # dry run: published regions moved to the groups below
+python send.py --groups --upload                              # does it: a new release with the catalogue alone
 python send.py --table                                        # only rewrites the table above
 ```
 
@@ -101,12 +103,12 @@ It reads `H:\OSTIE-data\out\<id>`, refuses a region with a failed or missing che
 | Id | Group | Area |
 | --- | --- | --- |
 | `luxembourg` | `benelux` | Luxembourg and its immediate surroundings |
-| `metz-luxembourg` | `france` | A band from Metz to Luxembourg City |
+| `metz-luxembourg` | `test` | A band from Metz to Luxembourg City |
 | `provence` | `france` | Gap, Arles, Marseille, Toulon |
 | `normandie` | `france` | Normandy, Cotentin included |
-| `thionville-metz` | `france` | Thionville to Metz, **trial map drawn from BD TOPO** (not OpenStreetMap), with RGE ALTI relief and contours |
+| `thionville-metz` | `test` | Thionville to Metz, **trial map drawn from BD TOPO** (not OpenStreetMap), with RGE ALTI relief and contours |
 
-The app shows the regions as a tree (D-82 of OSTIE): countries or groups first, a press opens the next level. Each region says where it sits with `"group"`, the ids of the groups from the top: `["france"]`, `["benelux"]`, later `["benelux", "belgium"]` for a country cut further. The ids are lowercase with dashes; the app names in French and English the ones it knows (`france`, `benelux`, `belgium`, `netherlands`, `luxembourg`, `germany`, `switzerland`, `italy`, `spain`) and shows any other id as written. `build.sh` copies the key as is into `catalogue.json`; an older app ignores it and shows its flat list, so the catalogue stays version 1. `test_regions.py` checks that every region of `regions.json` has one.
+The app shows the regions as a tree (D-82 of OSTIE): countries or groups first, a press opens the next level. Each region says where it sits with `"group"`, the ids of the groups from the top: `["france"]`, `["benelux"]`, later `["benelux", "belgium"]` for a country cut further. The ids are lowercase with dashes; the app names in French and English the ones it knows (`france`, `benelux`, `belgium`, `netherlands`, `luxembourg`, `germany`, `switzerland`, `italy`, `spain`) and shows any other id as written. The id `test` is for trial maps, kept apart from the real ones. `build.sh` copies the key as is into `catalogue.json`; an older app ignores it and shows its flat list, so the catalogue stays version 1. `test_regions.py` checks that every region of `regions.json` has one.
 
 A region can name the source of its base map with `"base"`: `"osm"` (the default: OpenStreetMap, cut from the Protomaps daily build) or `"bdtopo"` (IGN BD TOPO, France only; give the département as IGN names it, for example `"bdtopo": "D057"`). Whatever the source, the file has the same layers, so the app draws it with the same style. `thionville-metz` is the first region that uses it (with `"elevation": "rgealti"`): the *Build one region* workflow builds any region of `regions.json` whole, on demand, and attaches the files without publishing them (D057 map 33 MB in about 1 min, RGE ALTI grid 2.5 min, contours 3.4 MB, relief 2.8 MB, 09/12/2026). Its rectangle (6.00 to 6.45 E, 49.02 to 49.47 N) is empty where it crosses into Germany and Luxembourg (north-east corner) and, along its west edge, where it reaches Meurthe-et-Moselle.
 
