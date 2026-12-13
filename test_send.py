@@ -103,6 +103,50 @@ class Refusals(unittest.TestCase):
         self.assertIn("nowhere", self.refused(self.folder(), "nowhere"))
 
 
+class Groups(unittest.TestCase):
+    LISTED = [{"id": "luxembourg", "group": ["benelux"]}, {"id": "metz-luxembourg", "group": ["test"]}]
+
+    def test_only_the_groups_of_listed_regions_change(self):
+        published = catalogue(entry("luxembourg"), entry("metz-luxembourg", ["france"]), entry("gone", ["france"]))
+        moved = send.regroup(published, self.LISTED)
+        self.assertEqual([r.get("group") for r in moved["regions"]], [["benelux"], ["test"], ["france"]])
+        for before, after in zip(published["regions"], moved["regions"]):
+            self.assertEqual({**before, "group": 0}, {**after, "group": 0})
+        self.assertEqual({**moved, "regions": []}, {**published, "regions": []})
+
+    def run_groups(self, published, *flags):
+        calls, uploaded = [], {}
+
+        def gh(*args):
+            calls.append(args[:2])
+            if args[:2] == ("release", "view"):
+                return json.dumps({"tagName": "maps-old", "url": "https://maps.test/releases/tag/maps-old"})
+            if args[:2] == ("release", "download"):
+                return json.dumps(published)
+            if args[:2] == ("release", "upload"):
+                with open(args[3], encoding="utf-8") as f:
+                    uploaded[os.path.basename(args[3])] = json.load(f)
+            return ""
+
+        with mock.patch.object(send, "gh", gh), mock.patch.object(send, "write_table"), mock.patch("builtins.print"):
+            send.main(["--groups", *flags])
+        return calls, uploaded
+
+    def test_a_dry_run_only_reads(self):
+        calls, _ = self.run_groups(catalogue(entry("metz-luxembourg")))
+        self.assertEqual(calls, [("release", "view"), ("release", "download")])
+
+    def test_an_upload_sends_the_catalogue_and_nothing_else(self):
+        calls, uploaded = self.run_groups(catalogue(entry("metz-luxembourg")), "--upload")
+        self.assertEqual(list(uploaded), ["catalogue.json"])
+        self.assertEqual(uploaded["catalogue.json"]["regions"][0]["group"], ["test"])
+        self.assertEqual(calls[2:], [("release", "create"), ("release", "upload"), ("release", "edit")])
+
+    def test_nothing_to_move_makes_no_release(self):
+        with self.assertRaises(SystemExit):
+            self.run_groups(catalogue(entry("metz-luxembourg", ["test"])), "--upload")
+
+
 class Table(unittest.TestCase):
     URL = "https://maps.test/releases/download/maps-20261210-1055"
 
