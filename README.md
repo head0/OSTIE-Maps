@@ -21,7 +21,7 @@ Captures of the OSTIE app on an Android emulator, with the Thionville – Metz m
 ## What is there, what is coming
 
 <!-- downloads: written by send.py, do not edit by hand -->
-**What the phone can download today** (catalogue of 11 regions):
+**What the phone can download today** (catalogue of 17 regions):
 
 | Region | In the app's tree | To download | Published |
 | --- | --- | --- | --- |
@@ -30,14 +30,20 @@ Captures of the OSTIE app on an Android emulator, with the Thionville – Metz m
 | Provence (Gap – Arles – Marseille – Toulon) | (top of the list) | 244 MB | 2026-12-10 |
 | Thionville – Metz (BD TOPO) | (top of the list) | 42 MB | 2026-12-10 |
 | Auvergne-Rhône-Alpes | France | 2162 MB | 2026-12-12 |
+| Bourgogne-Franche-Comté | France | 965 MB | 2026-12-13 |
+| Bretagne | France | 575 MB | 2026-12-13 |
+| Centre-Val de Loire | France | 639 MB | 2026-12-13 |
+| Corse | France | 218 MB | 2026-12-13 |
 | Grand Est | France | 1178 MB | 2026-12-12 |
 | Hauts-de-France | France | 635 MB | 2026-12-12 |
 | Normandie | France | 550 MB | 2026-12-12 |
+| Occitanie | France | 1872 MB | 2026-12-13 |
 | Provence-Alpes-Côte d'Azur | France | 1108 MB | 2026-12-12 |
 | Île-de-France | France | 371 MB | 2026-12-12 |
 | Nouvelle-Aquitaine Nord | France / Nouvelle-Aquitaine | 922 MB | 2026-12-12 |
+| Nouvelle-Aquitaine Sud | France / Nouvelle-Aquitaine | 937 MB | 2026-12-13 |
 
-**Still to build:** Nouvelle-Aquitaine Sud, Bourgogne-Franche-Comté, Occitanie, Centre-Val de Loire, Pays de la Loire, Bretagne, Corse.
+**Still to build:** Pays de la Loire.
 <!-- downloads: end -->
 
 **Coming, in this order** (planned: no dates, nothing is published without the project lead's go):
