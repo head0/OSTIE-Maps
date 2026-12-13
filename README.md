@@ -25,10 +25,7 @@ Captures of the OSTIE app on an Android emulator, with the Thionville – Metz m
 
 | Region | In the app's tree | To download | Published |
 | --- | --- | --- | --- |
-| Luxembourg | (top of the list) | 177 MB | 2026-12-10 |
-| Metz – Luxembourg | (top of the list) | 86 MB | 2026-12-10 |
-| Provence (Gap – Arles – Marseille – Toulon) | (top of the list) | 244 MB | 2026-12-10 |
-| Thionville – Metz (BD TOPO) | (top of the list) | 42 MB | 2026-12-10 |
+| Luxembourg | Benelux | 177 MB | 2026-12-10 |
 | Auvergne-Rhône-Alpes | France | 2162 MB | 2026-12-12 |
 | Bourgogne-Franche-Comté | France | 965 MB | 2026-12-13 |
 | Bretagne | France | 575 MB | 2026-12-13 |
@@ -39,10 +36,13 @@ Captures of the OSTIE app on an Android emulator, with the Thionville – Metz m
 | Normandie | France | 550 MB | 2026-12-12 |
 | Occitanie | France | 1872 MB | 2026-12-13 |
 | Pays de la Loire | France | 690 MB | 2026-12-13 |
+| Provence (Gap – Arles – Marseille – Toulon) | France | 244 MB | 2026-12-10 |
 | Provence-Alpes-Côte d'Azur | France | 1108 MB | 2026-12-12 |
 | Île-de-France | France | 371 MB | 2026-12-12 |
 | Nouvelle-Aquitaine Nord | France / Nouvelle-Aquitaine | 922 MB | 2026-12-12 |
 | Nouvelle-Aquitaine Sud | France / Nouvelle-Aquitaine | 937 MB | 2026-12-13 |
+| Metz – Luxembourg | Test | 86 MB | 2026-12-10 |
+| Thionville – Metz (BD TOPO) | Test | 42 MB | 2026-12-10 |
 <!-- downloads: end -->
 
 **Coming, in this order** (planned: no dates, nothing is published without the project lead's go):
