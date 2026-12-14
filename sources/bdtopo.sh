@@ -8,8 +8,10 @@
 # GeoPackage and Planetiler beside the output, in bdtopo-<ZONE>, where the next build finds them.
 # IGN_CACHE=DIR (off by default) keeps the downloaded archive in DIR/bdtopo and takes it from there next time.
 #
+# The sea comes from OpenStreetMap's water polygons (900 MB for the world), downloaded beside the OSM
+# extracts (pbf/) and kept there. WATER_ZIP=FILE uses that file instead.
 # Requires `curl`, `7z` and Java 25 or later. Planetiler is downloaded if PLANETILER_JAR is not set.
-# Data: © IGN, BD TOPO®, Licence Ouverte / Open Licence 2.0 (Etalab).
+# Data: © IGN, BD TOPO®, Licence Ouverte / Open Licence 2.0 (Etalab); sea © OpenStreetMap contributors, ODbL.
 #
 # Usage: sources/bdtopo.sh OUT.pmtiles MAXZOOM WEST,SOUTH,EAST,NORTH ZONE
 #   ZONE = the département as IGN names it: D057 for Moselle, D013 for Bouches-du-Rhône.
@@ -66,12 +68,21 @@ mkdir -p "$WORK"
   # The release file can be replaced under the same version number: the build takes this one only.
   echo "$PLANETILER_SHA256  $jar" | sha256sum -c --quiet
 
+  # shortcut: never refreshed once downloaded; delete the file to take today's coastline.
+  water="$(realpath -m "${WATER_ZIP:-$(dirname "$OUT")/pbf/water-polygons-split-4326.zip}")"
+  if [ ! -f "$water" ]; then
+    mkdir -p "$(dirname "$water")"
+    # curl fails on a transfer shorter than announced; the file takes its name only after that.
+    curl -sSfL --retry 3 -o "$water.part" https://osmdata.openstreetmap.de/download/water-polygons-split-4326.zip
+    mv "$water.part" "$water"
+  fi
+
   # The mapping is copied next to the data so Planetiler's working files stay out of the repository.
   cp "$HERE/bdtopo.yml" "$WORK/bdtopo.yml"
   (cd "$WORK" && "${JAVA:-java}" -Djava.util.logging.config.file="$HERE/logging.properties" -jar "$jar" bdtopo.yml \
-    --bdtopo="$gpkg" --bounds="$BOUNDS" --minzoom=0 --maxzoom="$MAXZOOM" \
+    --bdtopo="$gpkg" --water="$water" --bounds="$BOUNDS" --minzoom=0 --maxzoom="$MAXZOOM" \
     --output="$OUT" --force --tmpdir="$WORK/tmp")
   [ -n "${KEEP_INPUTS:-}" ] || rm -rf "$WORK"
 } >&2
 
-echo "© IGN, BD TOPO® $date, Licence Ouverte 2.0"
+echo "© IGN, BD TOPO® $date, Licence Ouverte 2.0; sea © OpenStreetMap contributors, ODbL"

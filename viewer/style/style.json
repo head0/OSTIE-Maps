@@ -137,8 +137,8 @@
         ]
       ],
       "paint": {
-        "fill-color": "#BFE0F4",
-        "fill-outline-color": "#2F7FBF"
+        "fill-color": "#7CBCEB",
+        "fill-outline-color": "#5AA5DC"
       }
     },
     {
@@ -160,7 +160,7 @@
         ]
       ],
       "paint": {
-        "line-color": "#2F7FBF",
+        "line-color": "#7CBCEB",
         "line-width": [
           "interpolate",
           [
@@ -170,7 +170,7 @@
             "zoom"
           ],
           9,
-          0.7,
+          0.9,
           15,
           3
         ]
@@ -205,17 +205,13 @@
             "zoom"
           ],
           14,
-          "#6F6F6F",
+          "#9A9A9A",
           15,
-          "#2A2A2A",
-          15.5,
-          "#222222",
+          "#8A8A8A",
           16,
-          "#7A7A7A",
-          17,
-          "#888888",
+          "#929292",
           19,
-          "#9C9C9C"
+          "#A8A8A8"
         ],
         "fill-outline-color": [
           "interpolate",
@@ -226,13 +222,11 @@
             "zoom"
           ],
           14,
-          "#555555",
+          "#808080",
           15.5,
-          "#000000",
-          16,
-          "#3C3C3C",
+          "#6A6A6A",
           19,
-          "#383838"
+          "#787878"
         ]
       }
     },
@@ -388,17 +382,78 @@
       }
     },
     {
+      "id": "highway-links-casing",
+      "type": "line",
+      "source": "base",
+      "source-layer": "roads",
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "highway"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "motorway_link"
+        ]
+      ],
+      "paint": {
+        "line-color": "#9A9490",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          9,
+          1.0,
+          13,
+          1.9,
+          16,
+          5.6
+        ]
+      },
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      }
+    },
+    {
       "id": "highways-casing",
       "type": "line",
       "source": "base",
       "source-layer": "roads",
       "filter": [
-        "==",
+        "all",
         [
-          "get",
-          "kind"
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "highway"
         ],
-        "highway"
+        [
+          "!",
+          [
+            "==",
+            [
+              "get",
+              "kind_detail"
+            ],
+            "motorway_link"
+          ]
+        ]
       ],
       "paint": {
         "line-color": "#9A9490",
@@ -413,7 +468,7 @@
           6,
           1.4,
           16,
-          8.8
+          7.8
         ]
       },
       "layout": {
@@ -573,17 +628,78 @@
       }
     },
     {
+      "id": "highway-links",
+      "type": "line",
+      "source": "base",
+      "source-layer": "roads",
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "highway"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "motorway_link"
+        ]
+      ],
+      "paint": {
+        "line-color": "#E27F76",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          9,
+          0.5,
+          13,
+          1.4,
+          16,
+          4.6
+        ]
+      },
+      "layout": {
+        "line-cap": "round",
+        "line-join": "round"
+      }
+    },
+    {
       "id": "highways",
       "type": "line",
       "source": "base",
       "source-layer": "roads",
       "filter": [
-        "==",
+        "all",
         [
-          "get",
-          "kind"
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "highway"
         ],
-        "highway"
+        [
+          "!",
+          [
+            "==",
+            [
+              "get",
+              "kind_detail"
+            ],
+            "motorway_link"
+          ]
+        ]
       ],
       "paint": {
         "line-color": "#E27F76",
@@ -598,7 +714,7 @@
           6,
           0.9,
           16,
-          7.8
+          6.6
         ]
       },
       "layout": {
@@ -607,17 +723,66 @@
       }
     },
     {
+      "id": "rail-service",
+      "type": "line",
+      "source": "base",
+      "source-layer": "roads",
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "rail"
+        ],
+        [
+          "has",
+          "service"
+        ]
+      ],
+      "paint": {
+        "line-color": "#222222",
+        "line-opacity": 0.55,
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          14,
+          0.5,
+          16,
+          1.0
+        ]
+      },
+      "minzoom": 14
+    },
+    {
       "id": "rail",
       "type": "line",
       "source": "base",
       "source-layer": "roads",
       "filter": [
-        "==",
+        "all",
         [
-          "get",
-          "kind"
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "rail"
         ],
-        "rail"
+        [
+          "!",
+          [
+            "has",
+            "service"
+          ]
+        ]
       ],
       "paint": {
         "line-color": "#222222",
@@ -687,7 +852,7 @@
         "path"
       ],
       "paint": {
-        "line-color": "#111111",
+        "line-color": "#4A4A4A",
         "line-width": [
           "interpolate",
           [
@@ -697,11 +862,11 @@
             "zoom"
           ],
           10,
-          0.7,
+          0.6,
           13,
-          1.1,
+          0.9,
           16,
-          2.0
+          1.6
         ],
         "line-dasharray": [
           5,

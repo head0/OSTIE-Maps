@@ -9,16 +9,23 @@
 # in a Protomaps basemap, so the same style draws both. Only what the style reads is written.
 schema_name: OSTIE base map from IGN BD TOPO
 schema_description: The layers and attributes of the OSTIE style (Protomaps basemap v4 subset), from BD TOPO 3.5
-attribution: © IGN, BD TOPO®
+attribution: © IGN, BD TOPO®; sea © OpenStreetMap contributors
 args:
   bdtopo:
     description: Path of the BD TOPO GeoPackage of one département
     default: bdtopo.gpkg
+  water:
+    description: Path of the zipped OpenStreetMap water polygons (the sea), from osmdata.openstreetmap.de
+    default: water-polygons-split-4326.zip
 sources:
   bdtopo:
     type: geopackage
     local_path: '${ args.bdtopo }'
     projection: EPSG:2154
+  # BD TOPO has no sea: OpenStreetMap's, built from its coastline.
+  sea:
+    type: shapefile
+    local_path: '${ args.water }'
 
 definitions:
   in_service: &in_service
@@ -91,6 +98,13 @@ layers:
 
 - id: water
   features:
+  # The sea, at every zoom: without it the app shows its background colour there.
+  - source: sea
+    geometry: polygon
+    min_size: 0
+    attributes:
+    - key: kind
+      value: ocean
   # Lakes, ponds, wide rivers. Underground water (position -1) is not drawn.
   - source: bdtopo
     geometry: polygon
@@ -135,6 +149,10 @@ layers:
       else: stream
     - key: name
       tag_value: cpx_toponyme_de_cours_d_eau
+  # The sea file is cut into squares that overlap: joined, or their edges are drawn across the water.
+  tile_post_process:
+    merge_polygons:
+      min_area: 0
 
 - id: buildings
   features:
@@ -268,6 +286,11 @@ layers:
       value: rail
     - key: kind_detail
       value: rail
+    # Yards and sidings, drawn thin and only close up.
+    - key: service
+      include_when:
+        nature: Voie de service
+      value: siding
 
 # BD TOPO has administrative areas, not their limits as lines, and a mapping file cannot turn an
 # area into its outline. The areas are written as they are: the style's line layer draws their

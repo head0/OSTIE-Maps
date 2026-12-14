@@ -73,12 +73,14 @@
           "rail"
         ],
         "kind_detail": [
+          "motorway_link",
           "secondary",
           "secondary_link",
           "tertiary",
           "tertiary_link"
         ],
-        "name": []
+        "name": [],
+        "service": []
       }
     },
     "water": {
@@ -213,6 +215,21 @@
       }
     },
     {
+      "id": "highway-links-casing",
+      "layer": "roads",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "kind": [
+          "highway"
+        ],
+        "kind_detail": [
+          "motorway_link"
+        ]
+      }
+    },
+    {
       "id": "highways-casing",
       "layer": "roads",
       "geometry": [],
@@ -221,6 +238,9 @@
       "reads": {
         "kind": [
           "highway"
+        ],
+        "kind_detail": [
+          "motorway_link"
         ]
       }
     },
@@ -274,6 +294,21 @@
       }
     },
     {
+      "id": "highway-links",
+      "layer": "roads",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "kind": [
+          "highway"
+        ],
+        "kind_detail": [
+          "motorway_link"
+        ]
+      }
+    },
+    {
       "id": "highways",
       "layer": "roads",
       "geometry": [],
@@ -282,7 +317,23 @@
       "reads": {
         "kind": [
           "highway"
+        ],
+        "kind_detail": [
+          "motorway_link"
         ]
+      }
+    },
+    {
+      "id": "rail-service",
+      "layer": "roads",
+      "geometry": [],
+      "minzoom": 14,
+      "maxzoom": 24,
+      "reads": {
+        "kind": [
+          "rail"
+        ],
+        "service": []
       }
     },
     {
@@ -294,7 +345,8 @@
       "reads": {
         "kind": [
           "rail"
-        ]
+        ],
+        "service": []
       }
     },
     {
