@@ -116,8 +116,8 @@ class Holes(unittest.TestCase):
         self.differences(grid, folder, 50, 10**9)
 
     def test_the_lines_drawn_are_those_of_the_blurred_grid(self):
-        # GDAL (3.8 at least) copies a blurred VRT into a window of it with the kernel read past its end: the strips
-        # drew lines a pixel off, another way at each run. The build must draw what the blurred grid holds.
+        # One strip, the whole grid: GDAL (3.8 at least) then copies the blurred VRT with its kernel read past its end,
+        # and the lines came out a pixel off, another way at each run. The build must draw what the blurred grid holds.
         y, x = numpy.mgrid[0:SIZE, 0:SIZE]
         terrain = 800 + 300 * numpy.sin(x / 23.0) * numpy.cos(y / 31.0) + 4 * x
         folder, grid = self.grid(terrain)

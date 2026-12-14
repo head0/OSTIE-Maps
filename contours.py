@@ -112,8 +112,8 @@ def contour_strip(job):
     raw = os.path.join(folder, f"strip{k}.geojsons")
     whole = os.path.join(folder, f"whole{k:04d}.geojsons")
     seam = os.path.join(folder, f"cut{k:04d}.jsonl")
-    # The window holds the blurred pixels, not a VRT: GDAL (3.8) copies a blurred VRT with its kernel read past
-    # its end, so the lines came out a pixel off, differently at each run.
+    # The window holds the blurred pixels, not a VRT: when it is the whole grid (one strip, a small area), GDAL (3.8)
+    # copies the blurred VRT with its kernel read past its end: wrong lines, not the same at each run.
     elevation.run("gdal_translate", "-q", "-mo", "AREA_OR_POINT=Area", "-srcwin", 0, first, width, last - first, vrt, window)
     elevation.run("gdal_contour", "-q", "-i", interval, "-a", "ele", "-f", "GeoJSONSeq", window, raw)
     cut, count = [], 0
