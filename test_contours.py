@@ -32,7 +32,7 @@ class Holes(unittest.TestCase):
                 f"ULXMAP {place[0] if place else 2.5}\nULYMAP {place[1] if place else SIZE * 5 - 2.5}\nXDIM 5\nYDIM 5\nNODATA {nodata}\n"
             )
         grid = os.path.join(folder, "g.tif")
-        elevation.run("gdal_translate", "-q", "-of", "GTiff", "-a_nodata", nodata, *(["-a_srs", "EPSG:3857"] if place else []),
+        elevation.run("gdal_translate", "-q", "-of", "GTiff", "-a_nodata", nodata, *(["-a_srs", "EPSG:3857", "-mo", "AREA_OR_POINT=Point"] if place else []),
                       os.path.join(folder, "g.bil"), grid)  # fmt: skip
         return folder, grid
 
@@ -113,11 +113,23 @@ class Holes(unittest.TestCase):
 
     def same_lines(self, grid, folder):
         self.differences(grid, folder, 50, 70)  # the seams are not in the same places
-        # One pass only gives the same lines from GDAL 3.10: 3.8 draws other lines at the edge of the grid and
-        # next to no data (the strips there give what 3.13 gives in one pass, measured on CI).
-        version = elevation.run("gdalinfo", "--version").split()[1].rstrip(",").split(".")
-        if (int(version[0]), int(version[1])) >= (3, 10):
-            self.differences(grid, folder, 50, 10**9)
+        self.differences(grid, folder, 50, 10**9)
+
+    def test_the_lines_drawn_are_those_of_the_blurred_grid(self):
+        # GDAL (3.8 at least) copies a blurred VRT into a window of it with the kernel read past its end: the strips
+        # drew lines a pixel off, another way at each run. The build must draw what the blurred grid holds.
+        y, x = numpy.mgrid[0:SIZE, 0:SIZE]
+        terrain = 800 + 300 * numpy.sin(x / 23.0) * numpy.cos(y / 31.0) + 4 * x
+        folder, grid = self.grid(terrain)
+        expected = self.lines(terrain)
+        built = []
+        for path in contours.contour_files(grid, folder, 1.0, 5):
+            with open(path, encoding="utf-8") as f:
+                built += [json.loads(line.lstrip("\x1e")) for line in f]
+        self.assertEqual(
+            sorted((f["properties"]["ele"], [(px / 5, SIZE - py / 5) for px, py in f["geometry"]["coordinates"]]) for f in built),
+            sorted((ele, points) for ele, points in expected),
+        )
 
     def test_strips_give_the_lines_of_the_whole_grid(self):
         # Hills and a valley whose lines cross the seams between strips of 50 rows, rings that a seam cuts,

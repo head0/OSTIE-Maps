@@ -82,6 +82,9 @@ def blurred(grid, folder, pixel_meters):
     text = text.replace("<SimpleSource>", "<KernelFilteredSource>").replace(
         "</SimpleSource>", kernel + "</KernelFilteredSource>"
     )
+    # GeoJSON text sequences are in degrees when the raster says what its coordinates are, and stay in
+    # metres when it does not: the blurred grid forgets its projection (ogr2ogr is told it below).
+    text = re.sub(r"<SRS[^>]*>.*?</SRS>", "", text, flags=re.S)
     with open(vrt, "w", encoding="utf-8") as f:
         f.write(text)
     return vrt
@@ -105,17 +108,13 @@ def contour_strip(job):
     and how many whole lines there are. The vertices of the cut runs never travel back to the parent: on Grand Est
     they were 22 to 25 GB of Python tuples."""
     k, strip, bounds, vrt, first, last, width, interval, folder = job
-    window = os.path.join(folder, f"strip{k}.vrt")
+    window = os.path.join(folder, f"strip{k}.tif")
     raw = os.path.join(folder, f"strip{k}.geojsons")
     whole = os.path.join(folder, f"whole{k:04d}.geojsons")
     seam = os.path.join(folder, f"cut{k:04d}.jsonl")
-    elevation.run("gdal_translate", "-q", "-of", "VRT", "-srcwin", 0, first, width, last - first, vrt, window)
-    # GeoJSON text sequences are in degrees when the raster says what its coordinates are, and stay in
-    # metres when it does not: the window forgets its projection (ogr2ogr is told it below).
-    with open(window, encoding="utf-8") as f:
-        text = f.read()
-    with open(window, "w", encoding="utf-8") as f:
-        f.write(re.sub(r"<SRS[^>]*>.*?</SRS>", "", text, flags=re.S))
+    # The window holds the blurred pixels, not a VRT: GDAL (3.8) copies a blurred VRT with its kernel read past
+    # its end, so the lines came out a pixel off, differently at each run.
+    elevation.run("gdal_translate", "-q", "-mo", "AREA_OR_POINT=Area", "-srcwin", 0, first, width, last - first, vrt, window)
     elevation.run("gdal_contour", "-q", "-i", interval, "-a", "ele", "-f", "GeoJSONSeq", window, raw)
     cut, count = [], 0
     with open(raw, encoding="utf-8") as lines, open(whole, "w", encoding="utf-8") as out, open(seam, "wb") as runs_out:

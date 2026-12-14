@@ -279,7 +279,7 @@ The style and fonts in `viewer/style` are a copy of the app's: after a change of
 
 ## Known limits
 
-- **The contours build is not always reproducible.** Seen on 14/12/2026: building a region again does not always give a byte-identical contours file, though *Reproducing a build* below says it should. The cause is not known yet.
+- **Contours built from 12/12/2026 (#14) until this fix can be a pixel of the elevation grid off.** GDAL 3.8 copied the blurred grid wrongly into its strips (part of the blur was read from leftover memory), so those files are smoothed in one direction only, their lines moved, and two builds could differ. Fixed in `contours.py`; a region is right once it is built again.
 - **No base-map-only build.** `build.sh` and `build-region.sh` always build a region whole: map, names, relief and contours. Fixing only the base map (the sea of #26, for example) means building the whole region again.
 - **Inputs that expire.** Protomaps keeps a daily build for about a week and Geofabrik its dated extracts for a limited time, so an old OpenStreetMap map cannot always be rebuilt byte for byte (see *Reproducing a build*).
 - **The RGE ALTI service has no date:** a region built from `rgealti` can change when IGN updates an area.
