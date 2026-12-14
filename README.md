@@ -28,23 +28,21 @@ Captures of the OSTIE app on an Android emulator, with the Thionville – Metz m
 | Luxembourg | Benelux | 177 MB | 2026-12-10 |
 | Auvergne-Rhône-Alpes | France | 2162 MB | 2026-12-12 |
 | Bourgogne-Franche-Comté | France | 965 MB | 2026-12-13 |
-| Bretagne | France | 575 MB | 2026-12-13 |
+| Bretagne | France | 577 MB | 2026-12-14 |
 | Centre-Val de Loire | France | 639 MB | 2026-12-13 |
-| Corse | France | 218 MB | 2026-12-13 |
+| Corse | France | 219 MB | 2026-12-14 |
 | Grand Est | France | 1178 MB | 2026-12-12 |
-| Hauts-de-France | France | 635 MB | 2026-12-12 |
-| Normandie | France | 550 MB | 2026-12-12 |
-| Occitanie | France | 1872 MB | 2026-12-13 |
-| Pays de la Loire | France | 690 MB | 2026-12-13 |
+| Hauts-de-France | France | 635 MB | 2026-12-14 |
+| Normandie | France | 551 MB | 2026-12-14 |
+| Occitanie | France | 1871 MB | 2026-12-14 |
+| Pays de la Loire | France | 689 MB | 2026-12-14 |
 | Provence (Gap – Arles – Marseille – Toulon) | France | 244 MB | 2026-12-10 |
 | Provence-Alpes-Côte d'Azur | France | 1105 MB | 2026-12-14 |
 | Île-de-France | France | 371 MB | 2026-12-12 |
 | Nouvelle-Aquitaine Nord | France / Nouvelle-Aquitaine | 922 MB | 2026-12-12 |
-| Nouvelle-Aquitaine Sud | France / Nouvelle-Aquitaine | 937 MB | 2026-12-13 |
+| Nouvelle-Aquitaine Sud | France / Nouvelle-Aquitaine | 937 MB | 2026-12-14 |
 | Metz – Luxembourg | Test | 86 MB | 2026-12-10 |
 | Thionville – Metz (BD TOPO) | Test | 42 MB | 2026-12-10 |
-
-**Built, not sent yet:** Hauts-de-France, Normandie, Bretagne.
 <!-- downloads: end -->
 
 **Coming, in this order** (planned: no dates, nothing is published without the project lead's go):
