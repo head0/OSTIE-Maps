@@ -37,12 +37,14 @@ Captures of the OSTIE app on an Android emulator, with the Thionville – Metz m
 | Occitanie | France | 1872 MB | 2026-12-13 |
 | Pays de la Loire | France | 690 MB | 2026-12-13 |
 | Provence (Gap – Arles – Marseille – Toulon) | France | 244 MB | 2026-12-10 |
-| Provence-Alpes-Côte d'Azur | France | 1108 MB | 2026-12-12 |
+| Provence-Alpes-Côte d'Azur | France | 1105 MB | 2026-12-14 |
 | Île-de-France | France | 371 MB | 2026-12-12 |
 | Nouvelle-Aquitaine Nord | France / Nouvelle-Aquitaine | 922 MB | 2026-12-12 |
 | Nouvelle-Aquitaine Sud | France / Nouvelle-Aquitaine | 937 MB | 2026-12-13 |
 | Metz – Luxembourg | Test | 86 MB | 2026-12-10 |
 | Thionville – Metz (BD TOPO) | Test | 42 MB | 2026-12-10 |
+
+**Built, not sent yet:** Hauts-de-France, Normandie, Bretagne.
 <!-- downloads: end -->
 
 **Coming, in this order** (planned: no dates, nothing is published without the project lead's go):
