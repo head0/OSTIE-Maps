@@ -58,7 +58,7 @@ if [ $rc = 0 ]; then
       python3 "$MAPS/check.py" contours "$OUT/$REGION.contours.pmtiles" 5 || echo "FAILED: check.py contours"
     fi
     # Reported, not blocking: a small region can lack a kind of place (places-region on Luxembourg).
-    python3 "$MAPS/check_schema.py" "$OUT/$REGION.pmtiles" --may-be-empty water-names,highways,highways-casing,places-country | tail -5
+    python3 "$MAPS/check_schema.py" "$OUT/$REGION.pmtiles" --may-be-empty water-names,highways,highways-casing,highway-links,highway-links-casing,places-country | tail -5
   } > "checks-$REGION.txt" 2>&1
   cat "checks-$REGION.txt"
   if grep -q '^FAILED: verify\|^FAILED: check.py' "checks-$REGION.txt"; then rc=1; fi
