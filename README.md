@@ -81,7 +81,7 @@ Luxembourg stays the first region tried at each change of the build method.
 
 **Where each country's data comes from** (base map, then elevation and contour interval; the study is ADR 0007 in the OSTIE repository):
 
-- **France:** IGN BD TOPO, with the sea from OpenStreetMap's water polygons (BD TOPO has no sea); IGN RGE ALTI; contours every 5 m.
+- **France:** IGN BD TOPO, with the sea from OpenStreetMap's water polygons (BD TOPO has no sea); IGN RGE ALTI; contours every 5 m. Roads, paths and rails that BD TOPO places below ground (`position_par_rapport_au_sol` -1 to -4: tunnels, underpasses, covered cuttings) carry `is_tunnel: true` in the `roads` layer, as in the OpenStreetMap maps; the other lines carry no such key.
 - **Luxembourg:** OpenStreetMap; national LiDAR; every 5 m.
 - **Belgium:** OpenStreetMap; Wallonia MNT 2021-2022 (CC BY 4.0), Flanders and Brussels DHMV II (credit Flanders); every 5 m.
 - **Germany:** OpenStreetMap; the DGM1 of each Land (1 m, three open licences); every 5 m.
