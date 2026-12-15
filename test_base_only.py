@@ -46,7 +46,7 @@ class BaseOnly(unittest.TestCase):
         self.write(os.path.join(maps, "build.sh"), '#!/bin/sh\n[ -z "$STUB_BUILD_FAILS" ] || exit 1\n'
                    'echo "new $BDTOPO_EDITION date=$3 base_only=$BASE_ONLY" > "$1/r1.pmtiles"\necho tools-new > "$1/TOOLS"\n', 0o755)
         self.write(os.path.join(maps, "check.py"), "")
-        self.write(os.path.join(maps, "check_schema.py"), "print('OK')\n")
+        self.write(os.path.join(maps, "check_schema.py"), "import os, sys\nprint('OK')\nsys.exit(1 if os.environ.get('STUB_SCHEMA_FAILS') else 0)\n")
         self.write(os.path.join(self.home, "venv", "bin", "pmtiles"), '#!/bin/sh\n[ -z "$STUB_VERIFY_FAILS" ]\n', 0o755)
         self.write(os.path.join(maps, "regions.json"), json.dumps({"regions": [{"id": "r1"}]}))
         self.out = os.path.join(self.data, "out", "r1")
@@ -90,7 +90,7 @@ class BaseOnly(unittest.TestCase):
 
     def test_a_failed_check_or_build_leaves_the_region_as_it_was(self):
         before = tree(self.out)
-        for env in ({"STUB_VERIFY_FAILS": "1"}, {"STUB_BUILD_FAILS": "1"}):
+        for env in ({"STUB_VERIFY_FAILS": "1"}, {"STUB_BUILD_FAILS": "1"}, {"STUB_SCHEMA_FAILS": "1"}):
             result = self.run_script(**env)
             self.assertNotEqual(result.returncode, 0, env)
             self.assertEqual(tree(self.out), before, env)
