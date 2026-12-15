@@ -84,10 +84,13 @@ if [ $rc = 0 ]; then
       python3 "$MAPS/check.py" contours "$SET/$REGION.contours.pmtiles" 5 || echo "FAILED: check.py contours"
     fi
     # Reported, not blocking: a small region can lack a kind of place (places-region on Luxembourg).
-    python3 "$MAPS/check_schema.py" "$SET/$REGION.pmtiles" --may-be-empty water-names,highways,highways-casing,highway-links,highway-links-casing,places-country | tail -5
+    schema=$(python3 "$MAPS/check_schema.py" "$SET/$REGION.pmtiles" --may-be-empty water-names,highways,highways-casing,highway-links,highway-links-casing,places-country 2>&1); status=$?
+    echo "$schema" | tail -5
+    # Blocking when only the base map is replaced (a crash or a layer the style would draw nothing for): the old map stays.
+    [ -z "${BASE_ONLY:-}" ] || [ $status = 0 ] || echo "FAILED: check_schema.py"
   } > "checks-$REGION.txt" 2>&1
   cat "checks-$REGION.txt"
-  if grep -q '^FAILED: verify\|^FAILED: check.py' "checks-$REGION.txt"; then rc=1; fi
+  if grep -q '^FAILED: verify\|^FAILED: check.py\|^FAILED: check_schema.py' "checks-$REGION.txt"; then rc=1; fi
 fi
 if [ -n "${BASE_ONLY:-}" ]; then
   [ $rc = 0 ] || { echo "FAILED: $REGION (work folder $HOME_DIR/$W kept, $OUT untouched)"; exit "$rc"; }
