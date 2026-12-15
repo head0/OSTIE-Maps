@@ -9,6 +9,12 @@
 #                                           stay free there; below that nothing is added and nothing is deleted.
 # Exit code 0 only if the build and its checks (pmtiles verify, check.py contours) passed; the work folder
 # (OSTIE_HOME/work-REGION_ID) is deleted only then.
+#
+# BASE_ONLY=1 rebuilds only REGION_ID.pmtiles of a region already built in out/REGION_ID/ (to take a change of the
+# mapping file, for example): names, relief and contours do not depend on the base map and stay byte for byte.
+# It reads the BD TOPO edition the catalogue names, builds aside, runs the usual checks on the whole set (the new map
+# and the old files), and only then puts the new map in place. The map, catalogue.json's line for it and the old logs
+# it replaces are moved to out/_before-base-only/REGION_ID (nothing is deleted). Fails if the region is not built yet.
 set -u
 REGION=${1:?usage: build-region.sh REGION_ID}
 case "$REGION" in *[!a-z0-9-]*) echo "bad region id: $REGION" >&2; exit 1 ;; esac
@@ -20,6 +26,20 @@ cd "$HOME_DIR" || exit 1
 W=work-$REGION
 OUT=$DATA/out/$REGION
 export REGIONS=$HOME_DIR/one-$REGION.json KEEP_INPUTS=1
+DATE=
+if [ -n "${BASE_ONLY:-}" ]; then
+  export BASE_ONLY
+  for f in "$REGION.pmtiles" catalogue.json BUILD; do
+    [ -f "$OUT/$f" ] || { echo "BASE_ONLY: $OUT/$f is missing: build $REGION whole first" >&2; exit 1; }
+  done
+  DATE=$(cat "$OUT/BUILD")
+  # The data the published map was made from: the BD TOPO edition its credit line names.
+  edition=$(jq -r --arg id "$REGION" '.regions[] | select(.id == $id) | .attribution // ""' "$OUT/catalogue.json" | grep -o '[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}' || true)
+  [ -z "$edition" ] || export BDTOPO_EDITION=$edition
+  echo "BASE_ONLY: BD TOPO edition ${edition:-none (not a BD TOPO map)}, Protomaps build $DATE"
+  # The sea file is never refreshed once downloaded: one newer than the map changes the coast.
+  [ ! "$DATA/downloads/water-polygons-split-4326.zip" -nt "$OUT/$REGION.pmtiles" ] || echo "WARNING: the sea file is newer than the map it replaces: the coast may change"
+fi
 jq --arg id "$REGION" '{regions: [.regions[] | select(.id == $id)]}' "$MAPS/${FILE:-regions.json}" > "$REGIONS"
 test "$(jq '.regions | length' "$REGIONS")" = 1 || { echo "no region $REGION in ${FILE:-regions.json}" >&2; exit 1; }
 if [ "$(df --output=avail -BG "$DATA" | tail -1 | tr -dc 0-9)" -ge "${KEEP_MIN:-300}" ]; then
@@ -37,7 +57,7 @@ start_disk=$(df --output=used -BM / | tail -1 | tr -d ' M')
   sleep 20
 done) > "usage-$REGION.log" &
 MON=$!
-/usr/bin/time -v -o "time-$REGION.log" "$MAPS/build.sh" "$W" https://example.org/maps > "build-$REGION.log" 2>&1
+/usr/bin/time -v -o "time-$REGION.log" "$MAPS/build.sh" "$W" https://example.org/maps $DATE > "build-$REGION.log" 2>&1
 rc=$?
 kill $MON
 {
@@ -48,20 +68,42 @@ kill $MON
 } > "figures-$REGION.txt"
 cat "figures-$REGION.txt"
 : > "checks-$REGION.txt"
-if [ $rc = 0 ]; then
+SET=$OUT
+if [ $rc = 0 ] && [ -n "${BASE_ONLY:-}" ]; then
+  # The set the checks see: the files in place, and the new map instead of the old one. Links only.
+  SET=$W/set
+  mkdir "$SET" && for f in "$OUT"/*.pmtiles "$OUT"/*.names; do ln -s "$f" "$SET/"; done \
+    && ln -sf "$(readlink -f "$W/$REGION.pmtiles")" "$SET/$REGION.pmtiles" || rc=1
+elif [ $rc = 0 ]; then
   cp -L "$W"/*.pmtiles "$W"/*.names "$W"/catalogue.json "$W"/BUILD "$W"/TOOLS "$OUT/" || rc=1
 fi
 if [ $rc = 0 ]; then
   {
-    for f in "$OUT"/*.pmtiles; do pmtiles verify "$f" 2>&1 || echo "FAILED: verify $f"; done
-    if [ -f "$OUT/$REGION.contours.pmtiles" ]; then
-      python3 "$MAPS/check.py" contours "$OUT/$REGION.contours.pmtiles" 5 || echo "FAILED: check.py contours"
+    for f in "$SET"/*.pmtiles; do pmtiles verify "$f" 2>&1 || echo "FAILED: verify $f"; done
+    if [ -f "$SET/$REGION.contours.pmtiles" ]; then
+      python3 "$MAPS/check.py" contours "$SET/$REGION.contours.pmtiles" 5 || echo "FAILED: check.py contours"
     fi
     # Reported, not blocking: a small region can lack a kind of place (places-region on Luxembourg).
-    python3 "$MAPS/check_schema.py" "$OUT/$REGION.pmtiles" --may-be-empty water-names,highways,highways-casing,highway-links,highway-links-casing,places-country | tail -5
+    python3 "$MAPS/check_schema.py" "$SET/$REGION.pmtiles" --may-be-empty water-names,highways,highways-casing,highway-links,highway-links-casing,places-country | tail -5
   } > "checks-$REGION.txt" 2>&1
   cat "checks-$REGION.txt"
   if grep -q '^FAILED: verify\|^FAILED: check.py' "checks-$REGION.txt"; then rc=1; fi
+fi
+if [ -n "${BASE_ONLY:-}" ]; then
+  [ $rc = 0 ] || { echo "FAILED: $REGION (work folder $HOME_DIR/$W kept, $OUT untouched)"; exit "$rc"; }
+  # Checks passed: the old map and its logs are moved aside, never deleted; the new files are copied beside the old
+  # ones first, then renamed over them.
+  PREV=$DATA/out/_before-base-only/$REGION
+  [ ! -e "$PREV" ] || PREV=$PREV-$(date +%Y%m%d%H%M%S)
+  mkdir -p "$PREV" || exit 1
+  for f in checks figures usage build; do cp -p "$OUT/$f-$REGION".* "$PREV/" 2>/dev/null; done
+  cp -p "$OUT/catalogue.json" "$PREV/"
+  cp -L "$W/$REGION.pmtiles" "$OUT/.$REGION.pmtiles.new" && cp "$W/TOOLS" "$OUT/TOOLS-base-only" || exit 1
+  mv "$OUT/$REGION.pmtiles" "$PREV/" && mv "$OUT/.$REGION.pmtiles.new" "$OUT/$REGION.pmtiles" || exit 1
+  jq --arg id "$REGION" --argjson bytes "$(stat -c %s "$OUT/$REGION.pmtiles")" --arg sha "$(sha256sum "$OUT/$REGION.pmtiles" | cut -d' ' -f1)" \
+    '(.regions[] | select(.id == $id)) |= (.bytes = $bytes | .sha256 = $sha)' "$PREV/catalogue.json" > "$OUT/.catalogue.json.new" \
+    && mv "$OUT/.catalogue.json.new" "$OUT/catalogue.json" || exit 1
+  echo "old map and logs moved to $PREV"
 fi
 cp "figures-$REGION.txt" "checks-$REGION.txt" "usage-$REGION.log" "build-$REGION.log" "$OUT/"
 [ $rc = 0 ] || { echo "FAILED: $REGION (work folder $HOME_DIR/$W kept)"; exit "$rc"; }

@@ -236,16 +236,30 @@
       "source": "base",
       "source-layer": "roads",
       "filter": [
-        "in",
+        "all",
         [
-          "get",
-          "kind"
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "minor_road",
+              "other"
+            ]
+          ]
         ],
         [
-          "literal",
+          "!",
           [
-            "minor_road",
-            "other"
+            "==",
+            [
+              "get",
+              "is_tunnel"
+            ],
+            true
           ]
         ]
       ],
@@ -268,6 +282,57 @@
       "layout": {
         "line-cap": "round",
         "line-join": "round"
+      }
+    },
+    {
+      "id": "roads-minor-tunnel-casing",
+      "type": "line",
+      "source": "base",
+      "source-layer": "roads",
+      "filter": [
+        "all",
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "minor_road",
+              "other"
+            ]
+          ]
+        ],
+        [
+          "==",
+          [
+            "get",
+            "is_tunnel"
+          ],
+          true
+        ]
+      ],
+      "paint": {
+        "line-color": "#6E6862",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          12,
+          1.2,
+          16,
+          4.8
+        ],
+        "line-dasharray": [
+          2,
+          1.5
+        ]
       }
     },
     {
@@ -300,6 +365,17 @@
               "tertiary_link"
             ]
           ]
+        ],
+        [
+          "!",
+          [
+            "==",
+            [
+              "get",
+              "is_tunnel"
+            ],
+            true
+          ]
         ]
       ],
       "paint": {
@@ -323,6 +399,69 @@
       "layout": {
         "line-cap": "round",
         "line-join": "round"
+      }
+    },
+    {
+      "id": "roads-yellow-tunnel-casing",
+      "type": "line",
+      "source": "base",
+      "source-layer": "roads",
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "major_road"
+        ],
+        [
+          "in",
+          [
+            "get",
+            "kind_detail"
+          ],
+          [
+            "literal",
+            [
+              "secondary",
+              "secondary_link",
+              "tertiary",
+              "tertiary_link"
+            ]
+          ]
+        ],
+        [
+          "==",
+          [
+            "get",
+            "is_tunnel"
+          ],
+          true
+        ]
+      ],
+      "paint": {
+        "line-color": "#6E6862",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          9,
+          1.0,
+          13,
+          1.9,
+          16,
+          5.6
+        ],
+        "line-dasharray": [
+          2,
+          1.5
+        ]
       }
     },
     {
@@ -358,6 +497,17 @@
               ]
             ]
           ]
+        ],
+        [
+          "!",
+          [
+            "==",
+            [
+              "get",
+              "is_tunnel"
+            ],
+            true
+          ]
         ]
       ],
       "paint": {
@@ -382,6 +532,70 @@
       }
     },
     {
+      "id": "roads-orange-tunnel-casing",
+      "type": "line",
+      "source": "base",
+      "source-layer": "roads",
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "major_road"
+        ],
+        [
+          "!",
+          [
+            "in",
+            [
+              "get",
+              "kind_detail"
+            ],
+            [
+              "literal",
+              [
+                "secondary",
+                "secondary_link",
+                "tertiary",
+                "tertiary_link"
+              ]
+            ]
+          ]
+        ],
+        [
+          "==",
+          [
+            "get",
+            "is_tunnel"
+          ],
+          true
+        ]
+      ],
+      "paint": {
+        "line-color": "#6E6862",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          7,
+          1.2,
+          16,
+          7.2
+        ],
+        "line-dasharray": [
+          2,
+          1.5
+        ]
+      }
+    },
+    {
       "id": "highway-links-casing",
       "type": "line",
       "source": "base",
@@ -403,6 +617,17 @@
             "kind_detail"
           ],
           "motorway_link"
+        ],
+        [
+          "!",
+          [
+            "==",
+            [
+              "get",
+              "is_tunnel"
+            ],
+            true
+          ]
         ]
       ],
       "paint": {
@@ -426,6 +651,61 @@
       "layout": {
         "line-cap": "round",
         "line-join": "round"
+      }
+    },
+    {
+      "id": "highway-links-tunnel-casing",
+      "type": "line",
+      "source": "base",
+      "source-layer": "roads",
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "highway"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "kind_detail"
+          ],
+          "motorway_link"
+        ],
+        [
+          "==",
+          [
+            "get",
+            "is_tunnel"
+          ],
+          true
+        ]
+      ],
+      "paint": {
+        "line-color": "#6E6862",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          9,
+          1.0,
+          13,
+          1.9,
+          16,
+          5.6
+        ],
+        "line-dasharray": [
+          2,
+          1.5
+        ]
       }
     },
     {
@@ -453,6 +733,17 @@
             ],
             "motorway_link"
           ]
+        ],
+        [
+          "!",
+          [
+            "==",
+            [
+              "get",
+              "is_tunnel"
+            ],
+            true
+          ]
         ]
       ],
       "paint": {
@@ -474,6 +765,62 @@
       "layout": {
         "line-cap": "round",
         "line-join": "round"
+      }
+    },
+    {
+      "id": "highways-tunnel-casing",
+      "type": "line",
+      "source": "base",
+      "source-layer": "roads",
+      "filter": [
+        "all",
+        [
+          "==",
+          [
+            "get",
+            "kind"
+          ],
+          "highway"
+        ],
+        [
+          "!",
+          [
+            "==",
+            [
+              "get",
+              "kind_detail"
+            ],
+            "motorway_link"
+          ]
+        ],
+        [
+          "==",
+          [
+            "get",
+            "is_tunnel"
+          ],
+          true
+        ]
+      ],
+      "paint": {
+        "line-color": "#6E6862",
+        "line-width": [
+          "interpolate",
+          [
+            "linear"
+          ],
+          [
+            "zoom"
+          ],
+          6,
+          1.4,
+          16,
+          7.8
+        ],
+        "line-dasharray": [
+          2,
+          1.5
+        ]
       }
     },
     {
@@ -509,6 +856,19 @@
           0.7,
           16,
           3.8
+        ],
+        "line-opacity": [
+          "case",
+          [
+            "==",
+            [
+              "get",
+              "is_tunnel"
+            ],
+            true
+          ],
+          0.45,
+          1
         ]
       },
       "layout": {
@@ -564,6 +924,19 @@
           1.4,
           16,
           4.6
+        ],
+        "line-opacity": [
+          "case",
+          [
+            "==",
+            [
+              "get",
+              "is_tunnel"
+            ],
+            true
+          ],
+          0.45,
+          1
         ]
       },
       "layout": {
@@ -620,6 +993,19 @@
           0.7,
           16,
           6.2
+        ],
+        "line-opacity": [
+          "case",
+          [
+            "==",
+            [
+              "get",
+              "is_tunnel"
+            ],
+            true
+          ],
+          0.45,
+          1
         ]
       },
       "layout": {
@@ -667,6 +1053,19 @@
           1.4,
           16,
           4.6
+        ],
+        "line-opacity": [
+          "case",
+          [
+            "==",
+            [
+              "get",
+              "is_tunnel"
+            ],
+            true
+          ],
+          0.45,
+          1
         ]
       },
       "layout": {
@@ -715,6 +1114,19 @@
           0.9,
           16,
           6.6
+        ],
+        "line-opacity": [
+          "case",
+          [
+            "==",
+            [
+              "get",
+              "is_tunnel"
+            ],
+            true
+          ],
+          0.45,
+          1
         ]
       },
       "layout": {
@@ -744,7 +1156,19 @@
       ],
       "paint": {
         "line-color": "#222222",
-        "line-opacity": 0.55,
+        "line-opacity": [
+          "case",
+          [
+            "==",
+            [
+              "get",
+              "is_tunnel"
+            ],
+            true
+          ],
+          0.25,
+          0.55
+        ],
         "line-width": [
           "interpolate",
           [
@@ -802,6 +1226,19 @@
         "line-dasharray": [
           5,
           2
+        ],
+        "line-opacity": [
+          "case",
+          [
+            "==",
+            [
+              "get",
+              "is_tunnel"
+            ],
+            true
+          ],
+          0.45,
+          1
         ]
       }
     },
@@ -820,7 +1257,19 @@
       ],
       "paint": {
         "line-color": "#FFFFFF",
-        "line-opacity": 0.75,
+        "line-opacity": [
+          "case",
+          [
+            "==",
+            [
+              "get",
+              "is_tunnel"
+            ],
+            true
+          ],
+          0.3,
+          0.75
+        ],
         "line-width": [
           "interpolate",
           [
@@ -871,6 +1320,19 @@
         "line-dasharray": [
           5,
           2.5
+        ],
+        "line-opacity": [
+          "case",
+          [
+            "==",
+            [
+              "get",
+              "is_tunnel"
+            ],
+            true
+          ],
+          0.45,
+          1
         ]
       }
     },
