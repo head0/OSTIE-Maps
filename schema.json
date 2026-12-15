@@ -64,6 +64,9 @@
         "any"
       ],
       "attributes": {
+        "is_tunnel": [
+          true
+        ],
         "kind": [
           "highway",
           "major_road",
@@ -172,6 +175,25 @@
       "minzoom": 0,
       "maxzoom": 24,
       "reads": {
+        "is_tunnel": [
+          true
+        ],
+        "kind": [
+          "minor_road",
+          "other"
+        ]
+      }
+    },
+    {
+      "id": "roads-minor-tunnel-casing",
+      "layer": "roads",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "is_tunnel": [
+          true
+        ],
         "kind": [
           "minor_road",
           "other"
@@ -185,6 +207,30 @@
       "minzoom": 0,
       "maxzoom": 24,
       "reads": {
+        "is_tunnel": [
+          true
+        ],
+        "kind": [
+          "major_road"
+        ],
+        "kind_detail": [
+          "secondary",
+          "secondary_link",
+          "tertiary",
+          "tertiary_link"
+        ]
+      }
+    },
+    {
+      "id": "roads-yellow-tunnel-casing",
+      "layer": "roads",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "is_tunnel": [
+          true
+        ],
         "kind": [
           "major_road"
         ],
@@ -203,6 +249,30 @@
       "minzoom": 0,
       "maxzoom": 24,
       "reads": {
+        "is_tunnel": [
+          true
+        ],
+        "kind": [
+          "major_road"
+        ],
+        "kind_detail": [
+          "secondary",
+          "secondary_link",
+          "tertiary",
+          "tertiary_link"
+        ]
+      }
+    },
+    {
+      "id": "roads-orange-tunnel-casing",
+      "layer": "roads",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "is_tunnel": [
+          true
+        ],
         "kind": [
           "major_road"
         ],
@@ -221,6 +291,27 @@
       "minzoom": 0,
       "maxzoom": 24,
       "reads": {
+        "is_tunnel": [
+          true
+        ],
+        "kind": [
+          "highway"
+        ],
+        "kind_detail": [
+          "motorway_link"
+        ]
+      }
+    },
+    {
+      "id": "highway-links-tunnel-casing",
+      "layer": "roads",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "is_tunnel": [
+          true
+        ],
         "kind": [
           "highway"
         ],
@@ -236,6 +327,27 @@
       "minzoom": 0,
       "maxzoom": 24,
       "reads": {
+        "is_tunnel": [
+          true
+        ],
+        "kind": [
+          "highway"
+        ],
+        "kind_detail": [
+          "motorway_link"
+        ]
+      }
+    },
+    {
+      "id": "highways-tunnel-casing",
+      "layer": "roads",
+      "geometry": [],
+      "minzoom": 0,
+      "maxzoom": 24,
+      "reads": {
+        "is_tunnel": [
+          true
+        ],
         "kind": [
           "highway"
         ],
@@ -251,6 +363,9 @@
       "minzoom": 0,
       "maxzoom": 24,
       "reads": {
+        "is_tunnel": [
+          true
+        ],
         "kind": [
           "minor_road",
           "other"
@@ -264,6 +379,9 @@
       "minzoom": 0,
       "maxzoom": 24,
       "reads": {
+        "is_tunnel": [
+          true
+        ],
         "kind": [
           "major_road"
         ],
@@ -282,6 +400,9 @@
       "minzoom": 0,
       "maxzoom": 24,
       "reads": {
+        "is_tunnel": [
+          true
+        ],
         "kind": [
           "major_road"
         ],
@@ -300,6 +421,9 @@
       "minzoom": 0,
       "maxzoom": 24,
       "reads": {
+        "is_tunnel": [
+          true
+        ],
         "kind": [
           "highway"
         ],
@@ -315,6 +439,9 @@
       "minzoom": 0,
       "maxzoom": 24,
       "reads": {
+        "is_tunnel": [
+          true
+        ],
         "kind": [
           "highway"
         ],
@@ -330,6 +457,9 @@
       "minzoom": 14,
       "maxzoom": 24,
       "reads": {
+        "is_tunnel": [
+          true
+        ],
         "kind": [
           "rail"
         ],
@@ -343,6 +473,9 @@
       "minzoom": 0,
       "maxzoom": 24,
       "reads": {
+        "is_tunnel": [
+          true
+        ],
         "kind": [
           "rail"
         ],
@@ -356,6 +489,9 @@
       "minzoom": 0,
       "maxzoom": 24,
       "reads": {
+        "is_tunnel": [
+          true
+        ],
         "kind": [
           "path"
         ]
@@ -368,6 +504,9 @@
       "minzoom": 0,
       "maxzoom": 24,
       "reads": {
+        "is_tunnel": [
+          true
+        ],
         "kind": [
           "path"
         ]

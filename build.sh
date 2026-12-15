@@ -17,6 +17,8 @@
 #   GEOFABRIK_DATE=YYMMDD      reads the OpenStreetMap extracts of that day instead of the latest ones
 #   BDTOPO_EDITION=YYYY-MM-DD  reads that edition of BD TOPO instead of the latest one
 #   KEEP_INPUTS=1              leaves the downloaded extracts and BD TOPO files in OUTPUT_DIR
+#   BASE_ONLY=1                writes only each region's base map (OUTPUT_DIR/<id>.pmtiles): no names, relief, contours,
+#                              world map or catalogue. Give the Protomaps date too (build-region.sh does) so nothing is looked up.
 # The same inputs and the same tools give the same files, byte for byte: see "Reproducing a build" in the README.
 set -euo pipefail
 
@@ -95,6 +97,7 @@ for i in $(seq 0 $((count - 1))); do
       ;;
   esac
   rm "$OUT/$id.geojson"
+  [ -z "${BASE_ONLY:-}" ] || continue
 
   # Names of the region, from the OpenStreetMap extracts listed in "osm" (shared between regions).
   names='null'
@@ -145,6 +148,7 @@ for i in $(seq 0 $((count - 1))); do
         + (if $group then {group: $group} else {} end)' >> "$OUT/regions.jsonl"
 done
 [ -n "${KEEP_INPUTS:-}" ] || rm -rf "$OUT/pbf"
+if [ -n "${BASE_ONLY:-}" ]; then rm "$OUT/regions.jsonl"; echo "base maps only"; exit 0; fi
 
 CREDIT=""
 pmtiles extract "$SOURCE" "$OUT/world.pmtiles" --bbox=-180,-85,180,85 --maxzoom="$WORLD_MAXZOOM"

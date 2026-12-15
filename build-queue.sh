@@ -3,7 +3,8 @@
 # A region that fails is noted and the next one starts: nothing is retried. Stops before a region if a disk
 # is too full. Results in $OSTIE_HOME/queue-status.txt, one line per event.
 #
-# Usage: [FILE=regions-trial.json] build-queue.sh REGION_ID...
+# Usage: [FILE=regions-trial.json] [BASE_ONLY=1] build-queue.sh REGION_ID...
+#   BASE_ONLY=1 rebuilds only the base map of each region already built (see build-region.sh).
 set -u
 MAPS=$(dirname "$(readlink -f "$0")")
 HOME_DIR=${OSTIE_HOME:-$HOME/ostie}
@@ -22,7 +23,7 @@ for id in "$@"; do
       exit 1
     fi
   done
-  echo "$(date '+%F %T') start $id" | tee -a "$HOME_DIR/queue-status.txt"
+  echo "$(date '+%F %T') start $id${BASE_ONLY:+ (base map only)}" | tee -a "$HOME_DIR/queue-status.txt"
   if "$MAPS/build-region.sh" "$id"; then result=ok; else result=FAILED; fi
   echo "$(date '+%F %T') $result $id" | tee -a "$HOME_DIR/queue-status.txt"
 done

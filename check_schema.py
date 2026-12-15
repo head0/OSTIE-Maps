@@ -5,7 +5,8 @@ The app has one style (`style.json`) for every map. Each of its layers reads one
 filters on a few attributes (`kind`, `kind_detail`, `name`...). This script decodes every tile of
 a map file, applies the style's own filters and counts the features each style layer would draw.
 A style layer that finds nothing is an error, unless it is listed in --may-be-empty (the sea in
-Luxembourg, country names in a source that has no countries).
+Luxembourg, country names in a source that has no countries). The style's `*-tunnel-casing` layers
+(the optional is_tunnel) may always be empty.
 
 It also writes and checks `schema.json`, the list of tile layers and attribute values the style
 reads: the contract a new source's mapping file has to meet.
@@ -26,6 +27,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 POLYGON, LINE, POINT = "Polygon", "LineString", "Point"
+OPTIONAL_SUFFIX = "-tunnel-casing"
 
 
 def evaluate(expr, props, geometry):
@@ -225,6 +227,8 @@ def main():
     unknown = allowed - {e["id"] for e in style_layers(style)}
     if unknown:
         parser.error(f"--may-be-empty names layers the style does not have: {sorted(unknown)}")
+    # The style's tunnel layers draw the optional is_tunnel: a map without tunnels leaves them empty.
+    allowed |= {e["id"] for e in style_layers(style) if e["id"].endswith(OPTIONAL_SUFFIX)}
     result = count(args.map, style)
     if args.json:
         with open(args.json, "w", encoding="utf-8") as handle:
@@ -232,7 +236,7 @@ def main():
 
     print(f"{result['file']}: {result['bytes']} bytes, {result['tiles']} tiles, "
           f"zoom {result['minzoom']} to {result['maxzoom']}")
-    print(f"{'style layer':<18}{'tile layer':<12}{'features':>9}  zooms")
+    print(f"{'style layer':<26}{'tile layer':<12}{'features':>9}  zooms")
     missing = []
     for row in result["style_layers"]:
         note = ""
@@ -241,7 +245,7 @@ def main():
             if row["id"] not in allowed:
                 missing.append(row["id"])
         zooms = f"{row['zooms'][0]}-{row['zooms'][1]}" if row["zooms"] else "-"
-        print(f"{row['id']:<18}{row['layer']:<12}{row['features']:>9}  {zooms:<6} {note}")
+        print(f"{row['id']:<26}{row['layer']:<12}{row['features']:>9}  {zooms:<6} {note}")
     print("\nFeatures per tile layer, geometry and kind (only the layers the style reads):")
     read = {e["layer"] for e in style_layers(style)}
     for row in result["kinds"]:

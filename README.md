@@ -279,7 +279,7 @@ The style and fonts in `viewer/style` are a copy of the app's: after a change of
 
 ## Known limits
 
-- **No base-map-only build.** `build.sh` and `build-region.sh` always build a region whole: map, names, relief and contours. Fixing only the base map (the sea of #26, for example) means building the whole region again.
+- **The base-map-only build is for the workshop PC.** `BASE_ONLY=1 build-region.sh REGION_ID` (or `BASE_ONLY=1 build-queue.sh ID...`) rebuilds only `<id>.pmtiles` of a region already built, from the BD TOPO edition its catalogue names, to take a change of the mapping file. Names, relief and contours do not depend on the base map and stay byte for byte; the checks run on the whole set, and only then the new map goes in place of the old one, which is moved to `out/_before-base-only/<id>` with its logs. `build.sh` alone has `BASE_ONLY=1` too (base maps, no catalogue); the *Build one region* workflow always builds whole.
 - **Inputs that expire.** Protomaps keeps a daily build for about a week and Geofabrik its dated extracts for a limited time, so an old OpenStreetMap map cannot always be rebuilt byte for byte (see *Reproducing a build*).
 - **The RGE ALTI service has no date:** a region built from `rgealti` can change when IGN updates an area.
 - **A release file must be under 2 GB.** `send.py` refuses a bigger one; it is checked before anything is sent.
