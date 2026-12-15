@@ -15,6 +15,9 @@ jobs:
   fixture:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      # One Planetiler jar for both builds and for the tunnel test below: the first build downloads it here.
+      PLANETILER_JAR: /tmp/planetiler.jar
     defaults:
       run:
         # "bash" by name stops a step when any command of a pipe fails (the checks are piped to tee).
@@ -60,6 +63,9 @@ jobs:
           # The first build stays in out/ for the steps below. The build logs go to the step's log,
           # the table of checksums to the summary.
           ./check_reproducible.sh out | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: BD TOPO below ground gets is_tunnel, nothing else does
+        run: python3 -m unittest -v test_tunnels
 
       - name: Checksums of the files and of their content
         run: |

@@ -242,6 +242,13 @@ layers:
       key: name
       min_zoom: 14
       value: '${ coalesce(feature.tags.nom_voie_ban_gauche, feature.tags.cpx_toponyme_route_nommee) }'
+    # Below ground (BD TOPO levels -1 to -4: tunnels, underpasses, covered cuttings): the key OpenStreetMap's
+    # tiles carry, written on those lines only.
+    - &is_tunnel
+      key: is_tunnel
+      include_when:
+        position_par_rapport_au_sol: ['-1', '-2', '-3', '-4']
+      value: true
   # Tracks, footpaths and steps: all `path`, drawn dashed.
   - source: bdtopo
     geometry: line
@@ -268,6 +275,7 @@ layers:
           nature: Escalier
       else: path
     - *road_name
+    - *is_tunnel
   - source: bdtopo
     geometry: line
     # Short pieces are kept at every zoom: dropping them leaves holes in a road or a stream.
@@ -291,6 +299,7 @@ layers:
       include_when:
         nature: Voie de service
       value: siding
+    - *is_tunnel
 
 # BD TOPO has administrative areas, not their limits as lines, and a mapping file cannot turn an
 # area into its outline. The areas are written as they are: the style's line layer draws their
