@@ -52,21 +52,21 @@ Captures of the OSTIE app on an Android emulator, with the Thionville – Metz m
 | Region | In the app's tree | To download | Published |
 | --- | --- | --- | --- |
 | Luxembourg | Benelux | 177 MB | 2026-12-10 |
-| Auvergne-Rhône-Alpes | France | 2162 MB | 2026-12-12 |
-| Bourgogne-Franche-Comté | France | 965 MB | 2026-12-13 |
-| Bretagne | France | 577 MB | 2026-12-14 |
-| Centre-Val de Loire | France | 639 MB | 2026-12-13 |
-| Corse | France | 219 MB | 2026-12-14 |
-| Grand Est | France | 1178 MB | 2026-12-12 |
-| Hauts-de-France | France | 635 MB | 2026-12-14 |
-| Normandie | France | 551 MB | 2026-12-14 |
-| Occitanie | France | 1871 MB | 2026-12-14 |
-| Pays de la Loire | France | 689 MB | 2026-12-14 |
+| Auvergne-Rhône-Alpes | France | 2161 MB | 2026-12-15 |
+| Bourgogne-Franche-Comté | France | 965 MB | 2026-12-15 |
+| Bretagne | France | 577 MB | 2026-12-15 |
+| Centre-Val de Loire | France | 639 MB | 2026-12-15 |
+| Corse | France | 219 MB | 2026-12-15 |
+| Grand Est | France | 1178 MB | 2026-12-15 |
+| Hauts-de-France | France | 635 MB | 2026-12-15 |
+| Normandie | France | 551 MB | 2026-12-15 |
+| Occitanie | France | 1871 MB | 2026-12-15 |
+| Pays de la Loire | France | 689 MB | 2026-12-15 |
 | Provence (Gap – Arles – Marseille – Toulon) | France | 244 MB | 2026-12-10 |
-| Provence-Alpes-Côte d'Azur | France | 1105 MB | 2026-12-14 |
-| Île-de-France | France | 371 MB | 2026-12-12 |
-| Nouvelle-Aquitaine Nord | France / Nouvelle-Aquitaine | 923 MB | 2026-12-14 |
-| Nouvelle-Aquitaine Sud | France / Nouvelle-Aquitaine | 937 MB | 2026-12-14 |
+| Provence-Alpes-Côte d'Azur | France | 1105 MB | 2026-12-15 |
+| Île-de-France | France | 371 MB | 2026-12-15 |
+| Nouvelle-Aquitaine Nord | France / Nouvelle-Aquitaine | 923 MB | 2026-12-15 |
+| Nouvelle-Aquitaine Sud | France / Nouvelle-Aquitaine | 937 MB | 2026-12-15 |
 | Metz – Luxembourg | Test | 86 MB | 2026-12-10 |
 | Thionville – Metz (BD TOPO) | Test | 42 MB | 2026-12-10 |
 <!-- downloads: end -->
